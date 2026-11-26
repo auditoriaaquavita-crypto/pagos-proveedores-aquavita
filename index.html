@@ -340,8 +340,8 @@ const STORAGE_KEY = 'pagosProveedoresApp_v1';
      manda directo a Make, que llama a la API de Tempo y devuelve el
      resultado (numeroOP/cargada/error por cada orden) para aplicarlo solo,
      sin pasar por Claude ni por el export/import manual de archivos. */
-const MAKE_WEBHOOK_CARGAR = '';
-const MAKE_WEBHOOK_GUARDAR = '';
+const MAKE_WEBHOOK_CARGAR = 'https://hook.us2.make.com/j228refqma08yf5ptf8m1yhyh7ao06yx';
+const MAKE_WEBHOOK_GUARDAR = 'https://hook.us2.make.com/c2wjgon2w31gaafswjtwapdlrogmbbnj';
 const MAKE_WEBHOOK_ENVIAR_OP = '';
 
 function marcarEstadoSync(estado){
