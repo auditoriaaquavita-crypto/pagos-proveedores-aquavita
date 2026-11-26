@@ -1,0 +1,2316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pagos a Proveedores</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#ffffff; --border:#e2e4e9; --text:#1f2430; --muted:#6b7280;
+    --primary:#2f5d50; --primary-dark:#234439; --accent:#c98a2c; --danger:#b3413a;
+    --ok-bg:#e7f3ec; --ok-txt:#1f6d47; --warn-bg:#fdf3e2; --warn-txt:#8a5a12; --bad-bg:#faeaea; --bad-txt:#9c2f28;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Segoe UI', Roboto, Arial, sans-serif; background:var(--bg); color:var(--text);
+  }
+  header{
+    background:var(--primary); color:#fff; padding:20px 28px;
+  }
+  header h1{margin:0; font-size:22px;}
+  header p{margin:4px 0 0; font-size:13px; opacity:.85;}
+  nav.tabs{
+    display:flex; gap:4px; background:var(--primary-dark); padding:0 24px;
+  }
+  nav.tabs button{
+    background:transparent; border:none; color:#dfe7e3; padding:12px 18px; font-size:14px; cursor:pointer; border-bottom:3px solid transparent;
+  }
+  nav.tabs button.active{ color:#fff; border-bottom:3px solid var(--accent); font-weight:600; }
+  main{ max-width:1180px; margin:24px auto; padding:0 20px 60px; }
+  section.tab{ display:none; }
+  section.tab.active{ display:block; }
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:20px 22px; margin-bottom:18px;
+  }
+  .panel h2{ margin-top:0; font-size:17px; }
+  .panel .hint{ color:var(--muted); font-size:12.5px; margin-top:-6px; margin-bottom:14px; }
+  .grid{ display:grid; gap:12px; }
+  .grid.cols-5{ grid-template-columns:repeat(5,1fr); }
+  .grid.cols-4{ grid-template-columns:repeat(4,1fr); }
+  .grid.cols-3{ grid-template-columns:repeat(3,1fr); }
+  .grid.cols-2{ grid-template-columns:repeat(2,1fr); }
+  label{ font-size:12.5px; color:var(--muted); display:block; margin-bottom:4px; }
+  input, select{
+    width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:13.5px; background:#fff;
+  }
+  input:focus, select:focus{ outline:2px solid var(--primary); outline-offset:1px; }
+  button{
+    cursor:pointer; border:none; border-radius:6px; padding:9px 16px; font-size:13.5px; font-weight:600;
+  }
+  .btn-primary{ background:var(--primary); color:#fff; }
+  .btn-primary:hover{ background:var(--primary-dark); }
+  .btn-secondary{ background:#eef0f3; color:var(--text); }
+  .btn-secondary:hover{ background:#e2e5ea; }
+  .btn-danger{ background:transparent; color:var(--danger); }
+  .btn-danger:hover{ text-decoration:underline; }
+  .btn-accent{ background:var(--accent); color:#fff; }
+  .btn-row{ display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  table{ width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; }
+  th, td{ padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+  th{ background:#fafbfc; color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.3px; }
+  tr:hover td{ background:#fafcfb; }
+  .tag{ display:inline-block; padding:2px 9px; border-radius:20px; font-size:11.5px; font-weight:600; }
+  .tag-ok{ background:var(--ok-bg); color:var(--ok-txt); }
+  .tag-warn{ background:var(--warn-bg); color:var(--warn-txt); }
+  .tag-bad{ background:var(--bad-bg); color:var(--bad-txt); }
+  .empty{ color:var(--muted); font-size:13px; padding:14px 0; }
+  .kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  .kpi{ background:#fafbfc; border:1px solid var(--border); border-radius:8px; padding:12px 14px; }
+  .kpi .v{ font-size:19px; font-weight:700; }
+  .kpi .l{ font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; }
+  .propuestas{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media(max-width:960px){ .propuestas{ grid-template-columns:1fr; } .kpis{grid-template-columns:repeat(2,1fr);} .grid.cols-4{grid-template-columns:repeat(2,1fr);} .grid.cols-5{grid-template-columns:repeat(2,1fr);} }
+  .prop-card h3{ margin:0 0 2px; font-size:16px; color:var(--primary-dark); }
+  .prop-card .desc{ font-size:12.5px; color:var(--muted); margin-bottom:10px; }
+  .small-btn{ padding:5px 10px; font-size:12px; }
+  .file-drop{
+    border:2px dashed var(--border); border-radius:8px; padding:18px; text-align:center; color:var(--muted); font-size:13px; margin-bottom:10px; cursor:pointer;
+  }
+  .file-drop:hover{ border-color:var(--primary); color:var(--primary); }
+  .toolbar{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+  .muted{ color:var(--muted); font-size:12px; }
+  .fund-usage span{ display:block; font-size:11.5px; color:var(--muted); }
+  footer.actions{ margin-top:6px; }
+  #pv-table input, #pv-table select{ font-size:12.5px; padding:6px 8px; }
+  #pv-table tr.row-guardado td{ background:var(--ok-bg); transition:background .5s ease; }
+  #pv-table tr.row-incompleto td:first-child{ box-shadow: inset 3px 0 0 var(--warn-txt); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Herramienta de Pagos a Proveedores</h1>
+  <p>Cargá proveedores, documentos y disponibilidad — generá dos propuestas de pago en bloque para los jueves de pago.</p>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" data-tab="proveedores">1. Proveedores</button>
+  <button class="tab-btn" data-tab="documentos">2. Documentos a pagar</button>
+  <button class="tab-btn" data-tab="disponibilidad">3. Disponibilidad</button>
+  <button class="tab-btn" data-tab="propuestas">4. Propuestas de pago</button>
+  <button class="tab-btn" data-tab="ordenpago">5. Órdenes de Pago (Tempo)</button>
+</nav>
+
+<main>
+
+  <!-- TAB 1: PROVEEDORES -->
+  <section id="tab-proveedores" class="tab active">
+    <div class="panel">
+      <h2>Importar proveedores (Excel/CSV)</h2>
+      <p class="hint">Acepta el listado de proveedores tal cual lo exporta el sistema (con Razón Social y CUIT), o una planilla simple con columnas nombre/cuit/cbu. Se autocompleta nombre y CUIT; plazo y forma de pago quedan con un valor por defecto — completalos manualmente para los proveedores que vayas a pagar.</p>
+      <div class="file-drop" onclick="document.getElementById('pv-file-input').click()">Hacé clic para elegir el listado de proveedores (.xlsx/.xls/.csv)</div>
+      <input type="file" id="pv-file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarProveedoresArchivo(event)">
+    </div>
+    <div class="panel">
+      <h2>Cargar proveedor manualmente</h2>
+      <p class="hint">Estos datos quedan guardados en este navegador y se reutilizan cada semana.</p>
+      <div class="grid cols-3">
+        <div><label>Nombre del proveedor</label><input id="pv-nombre" placeholder="Ej: Agroinsumos SA"></div>
+        <div><label>CUIT</label><input id="pv-cuit" placeholder="Ej: 30-12345678-9"></div>
+        <div><label>CBU</label><input id="pv-cbu" placeholder="Ej: 0000003100000000000001"></div>
+        <div><label>Plazo de pago habitual (días)</label><input id="pv-plazo" type="number" min="0" placeholder="Ej: 30"></div>
+        <div><label>Forma de pago principal</label>
+          <select id="pv-medio-principal">
+            <option>Transferencia/Banco</option>
+            <option>Efectivo</option>
+            <option>Cheque Físico</option>
+            <option>Cheque Electrónico</option>
+            <option>Cheque Físico + Echeq</option>
+            <option>Canje</option>
+          </select>
+        </div>
+        <div><label>Forma de pago alternativa</label>
+          <select id="pv-medio-alternativo">
+            <option value="">— Sin alternativa —</option>
+            <option>Transferencia/Banco</option>
+            <option>Efectivo</option>
+            <option>Cheque Físico</option>
+            <option>Cheque Electrónico</option>
+            <option>Cheque Físico + Echeq</option>
+            <option>Canje</option>
+          </select>
+        </div>
+        <div><label>Banco (si la forma de pago es Transferencia/Banco)</label>
+          <select id="pv-banco-transferencia">
+            <option>Macro</option>
+            <option>Roela</option>
+            <option>Galicia</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row"><button class="btn-primary" onclick="agregarProveedor()">Agregar proveedor</button></div>
+    </div>
+    <div class="panel">
+      <div class="toolbar"><h2 style="margin:0">Proveedores cargados</h2><span class="muted" id="pv-count"></span></div>
+      <p class="hint">Completá acá el CUIT, CBU, plazo o forma de pago de los proveedores ya importados. Cada campo se guarda solo al salir de él (no hace falta ningún botón aparte).</p>
+      <div class="grid cols-3" style="margin-bottom:12px">
+        <div><label>Buscar</label><input id="pv-filtro" placeholder="Nombre o CUIT..." oninput="renderProveedores()"></div>
+        <div style="display:flex; align-items:flex-end; padding-bottom:8px;">
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; color:var(--text);">
+            <input type="checkbox" id="pv-solo-incompletos" style="width:auto" onchange="renderProveedores()"> Mostrar solo incompletos
+          </label>
+        </div>
+      </div>
+      <table id="pv-table"><thead><tr><th>Proveedor</th><th>CUIT</th><th>CBU</th><th>Plazo (días)</th><th>Forma principal</th><th>Forma alternativa</th><th>Banco</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="empty" id="pv-empty" style="display:none">Todavía no cargaste proveedores.</div>
+    </div>
+  </section>
+
+  <!-- TAB 2: DOCUMENTOS -->
+  <section id="tab-documentos" class="tab">
+    <div class="panel">
+      <h2>Importar documentos (Excel/CSV)</h2>
+      <p class="hint">Acepta una planilla simple (columnas proveedor, numero, fechaVencimiento, monto) o el reporte "Documentos a Pagar" agrupado por proveedor tal cual lo exporta el sistema. Si un proveedor no existe, se crea automáticamente (recordá revisar sus condiciones en la pestaña 1).</p>
+      <div class="file-drop" onclick="document.getElementById('file-input').click()">Hacé clic para elegir un archivo .xlsx o .csv con los documentos a pagar</div>
+      <input type="file" id="file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarArchivo(event)">
+    </div>
+
+    <div class="panel">
+      <h2>Agregar documento manualmente</h2>
+      <div class="grid cols-4">
+        <div><label>Proveedor</label><select id="doc-proveedor"></select></div>
+        <div><label>N° comprobante</label><input id="doc-numero" placeholder="Ej: FC-0001-00023"></div>
+        <div><label>Fecha vencimiento</label><input id="doc-vencimiento" type="date"></div>
+        <div><label>Monto ($)</label><input id="doc-monto" type="number" min="0" step="0.01"></div>
+      </div>
+      <div class="btn-row"><button class="btn-primary" onclick="agregarDocumentoManual()">Agregar documento</button></div>
+    </div>
+
+    <div class="panel">
+      <div class="toolbar"><h2 style="margin:0">Documentos a pagar este jueves</h2><span class="muted" id="doc-count"></span></div>
+      <table id="doc-table"><thead><tr><th>Proveedor</th><th>N° Comprobante</th><th>Vencimiento</th><th>Monto</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="empty" id="doc-empty" style="display:none">Todavía no cargaste documentos para esta semana.</div>
+    </div>
+  </section>
+
+  <!-- TAB 3: DISPONIBILIDAD -->
+  <section id="tab-disponibilidad" class="tab">
+    <div class="panel">
+      <h2>Efectivo y Banco</h2>
+      <p class="hint">Estos dos medios son divisibles: se usan por el monto exacto que haga falta. Los cheques (más abajo) se manejan distinto: se entregan completos, sin partir.</p>
+      <div class="grid cols-4">
+        <div><label>Efectivo</label><input id="disp-efectivo" type="number" min="0" step="0.01" onchange="guardarDisponibilidad()"></div>
+        <div><label>Banco Macro</label><input id="disp-banco-Macro" type="number" min="0" step="0.01" onchange="guardarDisponibilidad()"></div>
+        <div><label>Banco Roela</label><input id="disp-banco-Roela" type="number" min="0" step="0.01" onchange="guardarDisponibilidad()"></div>
+        <div><label>Banco Galicia</label><input id="disp-banco-Galicia" type="number" min="0" step="0.01" onchange="guardarDisponibilidad()"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Cheques en Cartera</h2>
+      <p class="hint">Importá el listado "Cheques en Cartera" del sistema (agrupado por mes, con Nº de cheque, fecha de cobro e importe) o cargalos a mano. Cada cheque se usa completo, no se divide.</p>
+      <div class="file-drop" onclick="document.getElementById('cheq-file-input').click()">Hacé clic para elegir el listado de cheques en cartera (.xlsx/.xls)</div>
+      <input type="file" id="cheq-file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarChequesCartera(event)">
+      <div class="grid cols-5" style="margin-top:14px">
+        <div><label>N° de cheque</label><input id="ch-numero" placeholder="Ej: 62282130"></div>
+        <div><label>Tipo</label>
+          <select id="ch-tipo">
+            <option value="fisico">Físico</option>
+            <option value="electronico">Electrónico</option>
+          </select>
+        </div>
+        <div><label>Fecha de cobro</label><input id="ch-fecha" type="date"></div>
+        <div><label>Importe</label><input id="ch-importe" type="number" min="0" step="0.01"></div>
+        <div style="display:flex; align-items:flex-end;"><button class="btn-primary" style="width:100%" onclick="agregarChequeManual()">Agregar cheque</button></div>
+      </div>
+      <table id="ch-table" style="margin-top:10px"><thead><tr><th>N° Cheque</th><th>Tipo</th><th>Código Tempo</th><th>Fecha de cobro</th><th>Importe</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="empty" id="ch-empty" style="display:none">No hay cheques en cartera cargados.</div>
+      <p class="muted" style="margin-top:8px">Total: <strong id="ch-total">$0</strong></p>
+    </div>
+
+    <div class="panel">
+      <div class="kpis" style="margin:0">
+        <div class="kpi"><div class="v" id="disp-total">$0</div><div class="l">Total disponible</div></div>
+        <div class="kpi"><div class="v" id="doc-total-monto">$0</div><div class="l">Total a pagar (documentos)</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: PROPUESTAS -->
+  <section id="tab-propuestas" class="tab">
+    <div class="panel">
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0 0 4px">Generar propuestas de pago en bloque</h2>
+          <p class="hint" style="margin:0">Se calculan dos alternativas a partir de los documentos y la disponibilidad cargada.</p>
+        </div>
+        <button class="btn-accent" onclick="generarPropuestas()">Generar propuestas</button>
+      </div>
+    </div>
+    <div id="propuestas-container" class="propuestas"></div>
+  </section>
+
+  <!-- TAB 5: ORDENES DE PAGO (TEMPO) -->
+  <section id="tab-ordenpago" class="tab">
+    <div class="panel" id="op-sin-aprobar">
+      <h2>Todavía no aprobaste ninguna propuesta</h2>
+      <p class="hint" style="margin-bottom:0">Generá las propuestas en la pestaña anterior y usá el botón <strong>"Aprobar esta propuesta"</strong> de la opción elegida. Al aprobarla, acá se va a armar automáticamente el detalle de las Órdenes de Pago a cargar en el sistema Tempo, con los mismos datos que pide la pantalla "Órdenes de Pago: Carga" (Sucursal Destino, Proveedor, Concepto, Forma(s) de pago y Cheques a aplicar).</p>
+    </div>
+    <div class="panel" id="op-aprobado" style="display:none">
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0 0 4px">Propuesta aprobada: <span id="op-titulo-aprobada"></span></h2>
+          <p class="muted" style="margin:0" id="op-fecha-aprobada"></p>
+        </div>
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn-secondary small-btn" id="op-btn-excel" onclick="exportarChecklistOP()">Exportar checklist a Excel</button>
+          <button class="btn-secondary small-btn" onclick="exportarChecklistOP_JSON()">Exportar para automatización (JSON)</button>
+          <button class="btn-secondary small-btn" onclick="document.getElementById('op-import-input').click()">Importar resultado de la automatización</button>
+          <input type="file" id="op-import-input" accept=".json" style="display:none" onchange="importarResultadosOP(event)">
+          <button class="btn-danger small-btn" onclick="quitarAprobacion()">Quitar aprobación</button>
+        </div>
+      </div>
+      <div class="grid cols-3" style="margin-top:14px">
+        <div>
+          <label>Sucursal / Empresa destino en Tempo (aplica a todas las filas sin dato)</label>
+          <input id="op-sucursal-default" placeholder="Ej: 00001-Embotelladora">
+        </div>
+        <div>
+          <label>Referencia / moneda</label>
+          <input id="op-referencia-default" value="AR$ - Pesos Argentinos">
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button class="btn-secondary" style="width:100%" onclick="aplicarValoresPorDefectoOP()">Aplicar a filas vacías</button>
+        </div>
+      </div>
+      <div class="kpis" style="margin-top:14px; grid-template-columns:repeat(3,1fr)">
+        <div class="kpi"><div class="v" id="op-progreso">0 / 0</div><div class="l">Órdenes de pago cargadas en Tempo</div></div>
+        <div class="kpi"><div class="v" id="op-monto-total">$0</div><div class="l">Monto total a ordenar</div></div>
+        <div class="kpi"><div class="v" id="op-monto-cargado">$0</div><div class="l">Monto ya cargado</div></div>
+      </div>
+      <div id="op-banner-completo" class="panel" style="display:none; background:var(--ok-bg); border-color:var(--ok-txt); margin-top:12px; margin-bottom:0;">
+        <strong style="color:var(--ok-txt)">✔ Todas las Órdenes de Pago de esta propuesta ya están cargadas en Tempo.</strong>
+      </div>
+      <table id="op-table" style="margin-top:14px">
+        <thead><tr>
+          <th style="width:26px"></th>
+          <th>Proveedor</th><th>CUIT</th><th>Total a pagar</th><th>Documentos a aplicar</th><th>Fondos a aplicar</th>
+          <th>Sucursal destino</th><th>Referencia</th><th>Concepto</th><th>N° O. Pago Tempo</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint" style="margin-top:10px">Tildá cada fila a medida que cargues la Orden de Pago en Tempo siguiendo el procedimiento (Compras → Facturas y Pagos → Emisión de Órdenes de Pago). Guardá el número de O. Pago que te muestra Tempo (ej: OPA-00001-00005752) para tener trazabilidad.</p>
+    </div>
+  </section>
+
+  <div class="panel" style="margin-top:10px">
+    <div class="toolbar">
+      <div>
+        <strong>Cierre de la semana</strong>
+        <p class="muted" style="margin:4px 0 0">Los proveedores quedan guardados. Esto borra documentos y disponibilidad para preparar la carga del próximo jueves.</p>
+      </div>
+      <div class="btn-row" style="margin-top:0">
+        <button class="btn-secondary" onclick="nuevaCargaSemanal()">Nueva carga semanal</button>
+        <button class="btn-danger" onclick="borrarTodo()">Borrar todos los datos</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const STORAGE_KEY = 'pagosProveedoresApp_v1';
+
+let state = {
+  proveedores: [],
+  documentos: [],
+  disponibilidad: { efectivo:0, bancos: { Macro:0, Roela:0, Galicia:0 }, cheques: [] },
+  propuestaAprobada: null, // { idKey, titulo, fecha }
+  ordenesPago: [],         // una fila por proveedor de la propuesta aprobada
+  historialOP: []          // semanas anteriores ya cerradas, para trazabilidad
+};
+
+/* Los tres bancos desde los que se puede transferir (01/11/2026, a pedido
+   de Claudia): antes solo existía "Banco Macro", ahora cada proveedor puede
+   tener asignado uno de estos tres (por defecto Macro). */
+const BANCOS = ['Macro','Roela','Galicia'];
+function sumaBancos(bancos){
+  return round2(BANCOS.reduce((s,b)=> s + ((bancos && bancos[b]) || 0), 0));
+}
+
+/* Migra disponibilidad de formatos viejos al nuevo modelo unificado:
+   un solo inventario "cheques" (antes había chequesElectronicos +
+   chequesFisicos por separado, y más atrás un monto total por medio),
+   preservando todos los cheques ya cargados para no perder datos.
+   01/11/2026: el saldo en banco pasó de ser un único número ("Banco Macro"
+   implícito) a un objeto por banco (Macro/Roela/Galicia) — el valor viejo
+   se migra íntegro a Macro, que era el único banco que existía antes. */
+function migrarDisponibilidad(raw){
+  const d = Object.assign({ efectivo:0 }, raw||{});
+  if(!d.bancos){
+    d.bancos = { Macro: Number(raw?.saldoBanco)||0, Roela:0, Galicia:0 };
+  }else{
+    d.bancos = Object.assign({ Macro:0, Roela:0, Galicia:0 }, d.bancos);
+  }
+  delete d.saldoBanco;
+  let cheques = Array.isArray(raw?.cheques) ? raw.cheques.slice() : [];
+  if(cheques.length===0){
+    // Formato anterior: dos arrays separados (electrónicos/físicos).
+    if(Array.isArray(raw?.chequesElectronicos)) cheques = cheques.concat(raw.chequesElectronicos);
+    if(Array.isArray(raw?.chequesFisicos)) cheques = cheques.concat(raw.chequesFisicos);
+  }
+  if(cheques.length===0){
+    // Formato aún más viejo: un monto total por medio, sin detalle.
+    if(typeof raw?.chequeElectronico === 'number' && raw.chequeElectronico>0){
+      cheques.push({ id: uid(), numero:'(sin detalle)', fecha:'', importe: raw.chequeElectronico });
+    }
+    if(typeof raw?.chequeFisico === 'number' && raw.chequeFisico>0){
+      cheques.push({ id: uid(), numero:'(sin detalle)', fecha:'', importe: raw.chequeFisico });
+    }
+  }
+  // Cheques cargados antes de distinguir Físico/Electrónico: se infiere el
+  // tipo del número (ver detectarTipoCheque) en vez de dejarlos sin tipo,
+  // para que sigan pudiendo usarse si un proveedor pide un tipo específico.
+  d.cheques = cheques.map(ch=> ch.tipo ? ch : Object.assign({}, ch, { tipo: detectarTipoCheque(ch.numero) }));
+  delete d.chequesElectronicos;
+  delete d.chequesFisicos;
+  delete d.chequeElectronico;
+  delete d.chequeFisico;
+  return d;
+}
+
+/* "Cheque Físico" y "Cheque Electrónico" volvieron a ser medios de pago
+   válidos y distintos (antes esta función los unificaba en "Cheque" —
+   ya no hace falta, quedan tal cual están guardados). migrarMedioPago()
+   se deja como identidad por si algún dato viejo llega con otro valor
+   raro y en el futuro hace falta normalizar algo puntual. */
+function migrarMedioPago(medio){
+  return medio;
+}
+function migrarProveedores(lista){
+  return (lista||[]).map(p=>Object.assign({}, p, {
+    medioPrincipal: migrarMedioPago(p.medioPrincipal),
+    medioAlternativo: migrarMedioPago(p.medioAlternativo),
+    // 01/11/2026: nuevo campo, antes no existía ningún otro banco más que
+    // Macro — los proveedores ya cargados quedan en Macro por defecto.
+    bancoTransferencia: p.bancoTransferencia && BANCOS.includes(p.bancoTransferencia) ? p.bancoTransferencia : 'Macro'
+  }));
+}
+
+function cargarEstado(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      state.proveedores = migrarProveedores(parsed.proveedores || []);
+      state.documentos = parsed.documentos || [];
+      state.disponibilidad = migrarDisponibilidad(parsed.disponibilidad || {});
+      state.propuestaAprobada = parsed.propuestaAprobada || null;
+      state.ordenesPago = parsed.ordenesPago || [];
+      state.historialOP = parsed.historialOP || [];
+    }
+  }catch(e){ console.warn('No se pudo leer el almacenamiento local', e); }
+}
+
+function guardarEstado(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function normaliza(s){
+  if(s===undefined || s===null) return '';
+  const sinAcentos = s.toString().normalize('NFD').split('').filter(ch=>{
+    const code = ch.codePointAt(0);
+    return code < 0x0300 || code > 0x036f; // descarta marcas diacríticas combinantes
+  }).join('');
+  return sinAcentos.toLowerCase().trim();
+}
+function esFechaValida(v){ return v instanceof Date && !isNaN(v.getTime()); }
+function dateToISO(d){
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+/* Los exports web de SimpleTempo (ej. "Estado Actual de Cheques") a veces
+   traen las fechas como texto "dd-mm-aaaa" en lugar de una fecha real de
+   Excel — con cellDates:true la celda sigue llegando como string, no como
+   Date, y esFechaValida() la rechazaba (por eso el primer intento de
+   importar cheques desde ese archivo no cargaba ninguno). Esta función
+   acepta las dos formas. */
+function parseFechaFlexible(v){
+  if(v instanceof Date && !isNaN(v.getTime())) return v;
+  if(typeof v === 'string'){
+    const m = v.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if(m){
+      const dt = new Date(Number(m[3]), Number(m[2])-1, Number(m[1]));
+      if(!isNaN(dt.getTime())) return dt;
+    }
+  }
+  return null;
+}
+/* Detecta si un cheque es Físico o Electrónico (echeq) a partir de su
+   número. En los exports de SimpleTempo el número de un echeq viene con un
+   prefijo de letra (ej. "#E69648589"), mientras que un cheque físico es
+   puramente numérico (ej. "#80085456"). Es una inferencia, no una certeza —
+   por eso queda editable a mano en la tabla (ver actualizarTipoCheque). */
+function detectarTipoCheque(numero){
+  const limpio = (numero||'').toString().trim().replace(/^#/, '');
+  return /^[A-Za-z]/.test(limpio) ? 'electronico' : 'fisico';
+}
+/* Para ordenar documentos por vencimiento cuando algunos no tienen fecha
+   (ej. import de un informe de SimpleTempo que solo trae totales por
+   proveedor, sin el detalle de cada comprobante): los sin fecha se mandan
+   al final en vez de mezclarse en cualquier posición por un NaN de
+   "new Date('')". No se inventa una fecha — se prioriza después de los que
+   sí tienen vencimiento conocido. */
+function fechaOrdenValor(iso){
+  if(!iso) return Infinity;
+  const t = new Date(iso).getTime();
+  return isNaN(t) ? Infinity : t;
+}
+/* Para el tag visual "Vencida" en la tabla de Documentos a pagar — compara
+   contra la fecha de hoy a medianoche, sin horas, para no marcar como
+   vencido algo que vence hoy mismo. */
+function esVencida(iso){
+  if(!iso) return false;
+  const t = new Date(iso).getTime();
+  if(isNaN(t)) return false;
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  return t < hoy.getTime();
+}
+
+function money(n){
+  n = Number(n)||0;
+  return n.toLocaleString('es-AR', {style:'currency', currency:'ARS', maximumFractionDigits:2});
+}
+
+/* ---------- TABS ---------- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('section.tab').forEach(s=>s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='documentos'){ renderSelectProveedores(); }
+  });
+});
+
+/* ---------- PROVEEDORES ---------- */
+function agregarProveedor(){
+  const nombre = document.getElementById('pv-nombre').value.trim();
+  const cuit = document.getElementById('pv-cuit').value.trim();
+  const cbu = document.getElementById('pv-cbu').value.trim();
+  const plazo = Number(document.getElementById('pv-plazo').value)||0;
+  const medioPrincipal = document.getElementById('pv-medio-principal').value;
+  const medioAlternativo = document.getElementById('pv-medio-alternativo').value;
+  const bancoTransferencia = document.getElementById('pv-banco-transferencia').value || 'Macro';
+  if(!nombre){ alert('Ingresá el nombre del proveedor.'); return; }
+  state.proveedores.push({ id: uid(), nombre, cuit, cbu, plazoDias: plazo, medioPrincipal, medioAlternativo, bancoTransferencia });
+  document.getElementById('pv-nombre').value='';
+  document.getElementById('pv-cuit').value='';
+  document.getElementById('pv-cbu').value='';
+  document.getElementById('pv-plazo').value='';
+  document.getElementById('pv-medio-alternativo').value='';
+  document.getElementById('pv-banco-transferencia').value='Macro';
+  guardarEstado();
+  renderProveedores();
+}
+
+function eliminarProveedor(id){
+  if(!confirm('¿Eliminar este proveedor? Los documentos ya cargados con ese proveedor quedarán sin condiciones asociadas.')) return;
+  state.proveedores = state.proveedores.filter(p=>p.id!==id);
+  guardarEstado();
+  renderProveedores();
+}
+
+const MEDIOS_PAGO = ['Transferencia/Banco','Efectivo','Cheque Físico','Cheque Electrónico','Cheque Físico + Echeq','Canje'];
+
+/* Construye las <option> del select de Banco (Macro/Roela/Galicia) de una
+   fila de proveedor — 01/11/2026, a pedido de Claudia: antes solo existía
+   Banco Macro, implícito; ahora cada proveedor puede tener asignado uno de
+   los tres, con Macro como valor por defecto. */
+function opcionesBanco(valorActual){
+  return BANCOS.map(b=>`<option value="${b}" ${(valorActual||'Macro')===b?'selected':''}>${b}</option>`).join('');
+}
+
+/* Construye las <option> de un <select> de forma de pago a partir de MEDIOS_PAGO.
+   Si el valor guardado ya no está en la lista vigente (ej: proveedores viejos
+   con el genérico "Cheque", que dejó de ofrecerse), se agrega igual como
+   opción extra para que el select siga mostrando lo que realmente está
+   guardado en vez de cambiarlo en silencio. */
+function opcionesMedio(valorActual, incluirVacio){
+  const opciones = MEDIOS_PAGO.slice();
+  if(valorActual && !opciones.includes(valorActual)) opciones.unshift(valorActual);
+  let html = incluirVacio ? `<option value="" ${!valorActual?'selected':''}>— Sin alternativa —</option>` : '';
+  html += opciones.map(m=>`<option value="${m}" ${valorActual===m?'selected':''}>${m}</option>`).join('');
+  return html;
+}
+
+function esProveedorIncompleto(p){
+  return !p.cuit || !p.cbu || !p.plazoDias;
+}
+
+/* Actualiza un campo de un proveedor y lo guarda al toque (sin re-renderizar
+   toda la tabla, para no perder el foco de la fila que se está editando). */
+function actualizarCampoProveedor(id, campo, valor, tr){
+  const p = state.proveedores.find(x=>x.id===id);
+  if(!p) return;
+  p[campo] = campo==='plazoDias' ? (Number(valor)||0) : valor;
+  guardarEstado();
+  actualizarContadorProveedores();
+  if(tr) flashGuardado(tr);
+}
+
+function flashGuardado(tr){
+  tr.classList.add('row-guardado');
+  setTimeout(()=>tr.classList.remove('row-guardado'), 700);
+}
+
+function actualizarContadorProveedores(visibles){
+  const totalIncompletos = state.proveedores.filter(esProveedorIncompleto).length;
+  const totalTxt = visibles===undefined ? `${state.proveedores.length} proveedor(es)` : `${visibles} de ${state.proveedores.length} proveedor(es)`;
+  document.getElementById('pv-count').textContent = `${totalTxt} · ${totalIncompletos} con datos incompletos`;
+}
+
+function renderProveedores(){
+  const tbody = document.querySelector('#pv-table tbody');
+  tbody.innerHTML='';
+  const filtroEl = document.getElementById('pv-filtro');
+  const soloIncompletosEl = document.getElementById('pv-solo-incompletos');
+  const filtro = filtroEl ? normaliza(filtroEl.value.trim()) : '';
+  const soloIncompletos = soloIncompletosEl ? soloIncompletosEl.checked : false;
+  let visibles = 0;
+  state.proveedores.forEach(p=>{
+    if(filtro && !normaliza(p.nombre).includes(filtro) && !normaliza(p.cuit).includes(filtro)) return;
+    if(soloIncompletos && !esProveedorIncompleto(p)) return;
+    visibles++;
+    const tr = document.createElement('tr');
+    if(esProveedorIncompleto(p)) tr.classList.add('row-incompleto');
+    const optsPrincipal = opcionesMedio(p.medioPrincipal, false);
+    const optsAlternativo = opcionesMedio(p.medioAlternativo, true);
+    const optsBanco = opcionesBanco(p.bancoTransferencia);
+    tr.innerHTML = `
+      <td>${escapeHtml(p.nombre)}</td>
+      <td><input value="${escapeHtml(p.cuit||'')}" placeholder="30-12345678-9" style="min-width:120px" onchange="actualizarCampoProveedor('${p.id}','cuit',this.value,this.closest('tr'))"></td>
+      <td><input value="${escapeHtml(p.cbu||'')}" placeholder="CBU" style="min-width:160px" onchange="actualizarCampoProveedor('${p.id}','cbu',this.value,this.closest('tr'))"></td>
+      <td><input type="number" min="0" value="${p.plazoDias||0}" style="min-width:64px" onchange="actualizarCampoProveedor('${p.id}','plazoDias',this.value,this.closest('tr'))"></td>
+      <td><select onchange="actualizarCampoProveedor('${p.id}','medioPrincipal',this.value,this.closest('tr'))">${optsPrincipal}</select></td>
+      <td><select onchange="actualizarCampoProveedor('${p.id}','medioAlternativo',this.value,this.closest('tr'))">${optsAlternativo}</select></td>
+      <td><select onchange="actualizarCampoProveedor('${p.id}','bancoTransferencia',this.value,this.closest('tr'))">${optsBanco}</select></td>
+      <td><button class="btn-danger small-btn" onclick="eliminarProveedor('${p.id}')">Eliminar</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('pv-empty').style.display = visibles? 'none':'block';
+  actualizarContadorProveedores(visibles);
+  renderSelectProveedores();
+}
+
+function renderSelectProveedores(){
+  const sel = document.getElementById('doc-proveedor');
+  const current = sel.value;
+  sel.innerHTML = state.proveedores.map(p=>`<option value="${p.id}">${escapeHtml(p.nombre)}</option>`).join('');
+  if(current) sel.value = current;
+}
+
+/* Importa el listado de proveedores. Soporta el reporte "Proveedores con Contacto"
+   (busca la fila de encabezado que contiene "Razon Social") o una planilla simple
+   con columnas nombre/cuit/cbu/plazo/medioPrincipal/medioAlternativo. */
+function importarProveedoresArchivo(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      let headerIdx = -1;
+      for(let i=0;i<aoa.length;i++){
+        if((aoa[i]||[]).some(c=>normaliza(c).includes('razon social'))){ headerIdx = i; break; }
+      }
+      let creados = 0, actualizados = 0;
+      if(headerIdx>=0){
+        const header = aoa[headerIdx].map(c=>normaliza(c));
+        const idxCodigo = header.findIndex(h=>h.includes('codigo'));
+        const idxNombre = header.findIndex(h=>h.includes('razon social'));
+        const idxCuit = header.findIndex(h=>h.includes('tributario'));
+        for(let i=headerIdx+1; i<aoa.length; i++){
+          const row = aoa[i] || [];
+          if(row.every(c=>c===''||c===undefined||c===null)) continue;
+          const joined = row.map(c=>normaliza(c)).join(' ');
+          if(joined.includes('total de registros') || joined.includes('maximo codigo')) break;
+          const codigo = idxCodigo>=0 ? (row[idxCodigo]||'').toString().trim() : '';
+          const nombre = idxNombre>=0 ? (row[idxNombre]||'').toString().trim() : '';
+          let cuit = idxCuit>=0 ? (row[idxCuit]||'').toString().trim() : '';
+          if(!nombre) continue;
+          if(codigo==='0000') continue;
+          if(/^\d+$/.test(nombre)) continue;
+          if(cuit==='99-99999999-9' || cuit==='0') cuit = '';
+          let p = state.proveedores.find(x=>x.nombre.toLowerCase()===nombre.toLowerCase());
+          if(!p){
+            state.proveedores.push({ id: uid(), nombre, cuit, cbu:'', plazoDias:0, medioPrincipal:'Transferencia/Banco', medioAlternativo:'', bancoTransferencia:'Macro' });
+            creados++;
+          }else{
+            if(cuit && !p.cuit){ p.cuit = cuit; actualizados++; }
+          }
+        }
+      }else{
+        const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+        rows.forEach(row=>{
+          const keys = Object.keys(row).reduce((acc,k)=>{ acc[normaliza(k)] = row[k]; return acc; },{});
+          const nombre = (keys['nombre']||keys['proveedor']||keys['razon social']||'').toString().trim();
+          if(!nombre) return;
+          let cuit = (keys['cuit']||'').toString().trim();
+          const cbu = (keys['cbu']||'').toString().trim();
+          const plazo = Number(keys['plazo']||keys['plazodias']||0)||0;
+          const medioPrincipal = (keys['medioprincipal']||keys['forma de pago principal']||'Transferencia/Banco').toString();
+          const medioAlternativo = (keys['medioalternativo']||keys['forma de pago alternativa']||'').toString();
+          let p = state.proveedores.find(x=>x.nombre.toLowerCase()===nombre.toLowerCase());
+          if(!p){
+            state.proveedores.push({ id: uid(), nombre, cuit, cbu, plazoDias: plazo, medioPrincipal, medioAlternativo });
+            creados++;
+          }else{
+            if(cuit && !p.cuit) p.cuit = cuit;
+            if(cbu && !p.cbu) p.cbu = cbu;
+            actualizados++;
+          }
+        });
+      }
+      guardarEstado();
+      renderProveedores();
+      alert(`Proveedores: ${creados} nuevo(s), ${actualizados} actualizado(s). Revisá plazo y forma de pago de los que vayas a pagar esta semana.`);
+    }catch(err){
+      console.error(err);
+      alert('No se pudo leer el archivo de proveedores.');
+    }
+    evt.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ---------- DOCUMENTOS ---------- */
+function agregarDocumentoManual(){
+  const proveedorId = document.getElementById('doc-proveedor').value;
+  const numero = document.getElementById('doc-numero').value.trim();
+  const fechaVencimiento = document.getElementById('doc-vencimiento').value;
+  const monto = Number(document.getElementById('doc-monto').value);
+  if(!proveedorId){ alert('Cargá al menos un proveedor primero.'); return; }
+  if(!fechaVencimiento || !monto){ alert('Completá fecha de vencimiento y monto.'); return; }
+  state.documentos.push({ id: uid(), proveedorId, numero: numero||'—', fechaVencimiento, monto });
+  document.getElementById('doc-numero').value='';
+  document.getElementById('doc-vencimiento').value='';
+  document.getElementById('doc-monto').value='';
+  guardarEstado();
+  renderDocumentos();
+}
+
+function eliminarDocumento(id){
+  state.documentos = state.documentos.filter(d=>d.id!==id);
+  guardarEstado();
+  renderDocumentos();
+}
+
+/* Permite editar el monto de un documento a pagar (ej: para pagar menos de
+   lo que figura como saldo pendiente). Se guarda el monto original la
+   primera vez que se edita, para poder mostrar que fue reducido a mano. */
+function actualizarMontoDocumento(id, valor, tr){
+  const d = state.documentos.find(x=>x.id===id);
+  if(!d) return;
+  const nuevo = Number(valor);
+  if(isNaN(nuevo) || nuevo < 0){
+    alert('Ingresá un monto válido.');
+    renderDocumentos();
+    return;
+  }
+  if(d.montoOriginal===undefined) d.montoOriginal = d.monto;
+  d.monto = nuevo;
+  guardarEstado();
+  renderDocumentos();
+  const nuevaFila = document.querySelector(`#doc-table tbody tr[data-doc-id="${id}"]`);
+  if(nuevaFila) flashGuardado(nuevaFila);
+}
+
+function buscarOCrearProveedorPorNombre(nombre, cuit, cbu){
+  nombre = (nombre||'').trim();
+  if(!nombre) return null;
+  let p = state.proveedores.find(x=>x.nombre.toLowerCase()===nombre.toLowerCase());
+  if(!p){
+    p = { id: uid(), nombre, cuit: cuit||'', cbu: cbu||'', plazoDias:0, medioPrincipal:'Transferencia/Banco', medioAlternativo:'', bancoTransferencia:'Macro' };
+    state.proveedores.push(p);
+  }else{
+    if(cuit && !p.cuit) p.cuit = cuit;
+    if(cbu && !p.cbu) p.cbu = cbu;
+  }
+  return p;
+}
+
+function excelDateToISO(value){
+  if(value instanceof Date) return value.toISOString().slice(0,10);
+  if(typeof value === 'number'){
+    const d = new Date(Math.round((value-25569)*86400*1000));
+    return d.toISOString().slice(0,10);
+  }
+  if(typeof value === 'string'){
+    const parts = value.split(/[\/\-]/);
+    if(parts.length===3){
+      if(parts[0].length===4) return value; // ya es ISO
+      // asume dd/mm/aaaa
+      const [d,m,y] = parts;
+      const yyyy = y.length===2 ? '20'+y : y;
+      return `${yyyy}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
+    }
+    return value;
+  }
+  return '';
+}
+
+function importarDocumentosPlano(ws){
+  const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
+  let importados = 0;
+  rows.forEach(row=>{
+    const keys = Object.keys(row).reduce((acc,k)=>{ acc[normaliza(k)] = row[k]; return acc; },{});
+    const proveedorNombre = keys['proveedor'] || keys['proveedores'] || '';
+    const numero = keys['numero'] || keys['comprobante'] || '';
+    const vencimiento = keys['fechavencimiento'] || keys['vencimiento'] || keys['fecha vencimiento'] || '';
+    const monto = keys['monto'] || keys['importe'] || 0;
+    const cuit = keys['cuit'] || '';
+    const cbu = keys['cbu'] || '';
+    if(!proveedorNombre || !monto) return;
+    const prov = buscarOCrearProveedorPorNombre(proveedorNombre.toString(), cuit.toString(), cbu.toString());
+    state.documentos.push({
+      id: uid(),
+      proveedorId: prov.id,
+      numero: numero ? numero.toString() : '—',
+      fechaVencimiento: excelDateToISO(vencimiento),
+      monto: Number(monto)||0
+    });
+    importados++;
+  });
+  return importados;
+}
+
+/* Reporte "Documentos a Pagar" agrupado por proveedor (formato tipo Tango/Bejerman):
+   una fila con código+nombre de proveedor, seguida de una o más filas de detalle
+   (con dos fechas: Fecha y Fecha Vto.), y una fila "Total:" que se descarta. */
+function importarDocumentosAgrupados(ws){
+  const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  const tieneFormato = aoa.some(row=> (row||[]).some(c=> normaliza(c).includes('fecha vto')));
+  if(!tieneFormato) return 0;
+  let currentProveedor = null;
+  let importados = 0;
+  for(let i=0;i<aoa.length;i++){
+    const row = aoa[i] || [];
+    const noVacias = row.filter(c=>c!==null && c!=='');
+    if(noVacias.length===0) continue;
+    const joined = noVacias.map(c=>normaliza(c)).join(' ');
+    if(joined.includes('total comprobantes') || joined.includes('total de registros') ||
+       joined.includes('fecha de descarga') || joined.startsWith('empresa') ||
+       joined.startsWith('operador') || joined.startsWith('usuario') ||
+       joined.startsWith('sucursal') || joined.includes('rango')) continue;
+    if((row[0]||'').toString().trim().toLowerCase()==='total:') continue;
+
+    const dateIdxs = [];
+    row.forEach((c,idx)=>{ if(esFechaValida(c)) dateIdxs.push(idx); });
+
+    if(dateIdxs.length>=2){
+      const fechaVto = row[dateIdxs[1]];
+      let monto = null;
+      const partes = [];
+      for(let c=row.length-1; c>=0; c--){
+        const v = row[c];
+        if(v===null || v==='' || esFechaValida(v)) continue;
+        if(typeof v==='number' && monto===null){ monto = v; continue; }
+        if(monto!==null){ partes.unshift(v.toString()); if(partes.length>=3) break; }
+      }
+      if(monto!==null && currentProveedor){
+        const prov = buscarOCrearProveedorPorNombre(currentProveedor);
+        state.documentos.push({
+          id: uid(),
+          proveedorId: prov.id,
+          numero: partes.join('-') || '—',
+          fechaVencimiento: dateToISO(fechaVto),
+          monto: round2(monto)
+        });
+        importados++;
+      }
+    }else{
+      if(row[0]!==null && row[0]!=='' && typeof row[1]==='string' && row[1].trim()!==''){
+        currentProveedor = row[1].toString().trim();
+      }
+    }
+  }
+  return importados;
+}
+
+/* Informe "Documentos a Pagar por Proveedor Detallado" exportado directo
+   desde SimpleTempo (web) — formato nuevo desde el 30/09/2026. A diferencia
+   del informe agrupado (solo totales, ver importarDocumentosPorProveedorSimpleTempo
+   más abajo), este trae UNA FILA POR COMPROBANTE, con columnas Código, Razón
+   Social, Documento, Fecha, Fecha Vto., Días vencidos, Saldo Pendiente y
+   Total — repitiendo el proveedor en cada fila, y cerrando cada proveedor con
+   una fila "Total deuda proveedor X" que se descarta (esa fila no es un
+   comprobante nuevo, ya sumamos el Saldo Pendiente de cada uno). Con la
+   Fecha Vto. real por comprobante, el motor de propuestas (generarMaximaCobertura
+   y generarPagoCompleto, que ya ordenan por fechaOrdenValor) pasa a priorizar
+   el pago por vencimiento de verdad — antes, con el informe agrupado sin
+   fecha, todos los documentos de SimpleTempo quedaban "sin fecha" y
+   terminaban con la misma prioridad (la más baja), sin importar cuál
+   estuviera más vencido. IMPORTANTE: esta detección tiene que probarse ANTES
+   que importarDocumentosPorProveedorSimpleTempo() en importarArchivo() — el
+   encabezado de este informe nuevo también cumple las condiciones de aquella
+   función vieja (Código + Razón Social + Saldo Pendiente), y si se probara
+   primero contaría cada comprobante Y la fila de "Total deuda proveedor X"
+   como documentos separados (monto duplicado). */
+function importarDocumentosDetalladoPorProveedor(ws){
+  const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  let headerIdx = -1;
+  for(let i=0;i<aoa.length;i++){
+    const row = aoa[i] || [];
+    const norm = row.map(c=>normaliza(c));
+    if(norm.some(h=>h==='codigo') && norm.some(h=>h.includes('razon social')) &&
+       norm.some(h=>h==='documento') && norm.some(h=>h.includes('fecha vto')) &&
+       norm.some(h=>h.includes('saldo') && h.includes('pendiente'))){
+      headerIdx = i; break;
+    }
+  }
+  if(headerIdx===-1) return {importados:0, sinCodigo:[]};
+  const header = aoa[headerIdx].map(c=>normaliza(c));
+  const idxCodigo = header.indexOf('codigo');
+  const idxRazonSocial = header.findIndex(h=>h.includes('razon social'));
+  const idxDocumento = header.indexOf('documento');
+  const idxFechaVto = header.findIndex(h=>h.includes('fecha vto'));
+  const idxSaldoPendiente = header.findIndex(h=>h.includes('saldo') && h.includes('pendiente'));
+  let importados = 0;
+  const sinCodigo = [];
+  for(let i=headerIdx+1;i<aoa.length;i++){
+    const row = aoa[i] || [];
+    const noVacias = row.filter(c=>c!==null && c!=='');
+    // Igual que en el resto de los informes de SimpleTempo: la tabla termina
+    // en la primera fila en blanco, no hay que seguir leyendo después.
+    if(noVacias.length===0) break;
+    const documento = idxDocumento>=0 ? row[idxDocumento] : null;
+    const docTexto = (documento||'').toString().trim();
+    if(!docTexto || /^total deuda proveedor/i.test(docTexto)) continue; // fila de subtotal por proveedor, se descarta
+    const codigo = idxCodigo>=0 ? row[idxCodigo] : null;
+    const razonSocial = idxRazonSocial>=0 ? row[idxRazonSocial] : null;
+    const saldoPendiente = idxSaldoPendiente>=0 ? row[idxSaldoPendiente] : null;
+    const fechaVtoRaw = idxFechaVto>=0 ? row[idxFechaVto] : null;
+    if(!razonSocial || typeof saldoPendiente !== 'number') continue;
+    const tieneCodigo = codigo!==null && codigo!=='';
+    // Igual que en el informe agrupado: filas sin Código de Tempo no vienen
+    // del reporte de Compras (por ej. algo agregado a mano) — se importan
+    // igual, pero se avisa aparte porque no van a poder generar Orden de
+    // Pago automática.
+    if(!tieneCodigo) sinCodigo.push(razonSocial.toString());
+    // Las fechas de este export vienen como texto "dd-mm-aaaa", no como
+    // fecha de Excel real — hace falta parseFechaFlexible() (ver su comentario
+    // más arriba), la comparación estricta por Date fallaría en silencio.
+    const fechaVto = parseFechaFlexible(fechaVtoRaw);
+    const prov = buscarOCrearProveedorPorNombre(razonSocial.toString());
+    state.documentos.push({
+      id: uid(),
+      proveedorId: prov.id,
+      numero: docTexto,
+      fechaVencimiento: fechaVto ? dateToISO(fechaVto) : '',
+      monto: round2(saldoPendiente)
+    });
+    importados++;
+  }
+  return {importados, sinCodigo};
+}
+
+/* Informe "Documentos A Pagar por Proveedor" exportado directo desde
+   SimpleTempo (web) — formato VIEJO, reemplazado por el "Detallado" de
+   arriba a partir del 30/09/2026, pero se deja como respaldo por si algún
+   reporte se sigue exportando así. A diferencia del formato agrupado tipo
+   Tango de importarDocumentosAgrupados(), este export NO trae una fila por
+   comprobante — solo totales por proveedor (Código, Razón Social,
+   Cant. Documentos, Saldo Pendiente, Total[, observación]). Por eso cada
+   fila se carga como UN documento "agregado" por proveedor, usando el
+   Saldo Pendiente (lo que realmente falta pagar, no el Total original si
+   ya hubo pagos parciales) — pero SIN fecha de vencimiento real, porque
+   este informe no la incluye. No se inventa una fecha: fechaVencimiento
+   queda vacía y esos documentos se tratan como los de menor prioridad al
+   ordenar por vencimiento (ver fechaOrdenValor). Si se necesita la fecha
+   real de cada comprobante hay que traerla aparte (detalle por proveedor
+   en SimpleTempo) y cargarla a mano o con importarDocumentosPlano. */
+function importarDocumentosPorProveedorSimpleTempo(ws){
+  const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+  let headerIdx = -1;
+  for(let i=0;i<aoa.length;i++){
+    const row = aoa[i] || [];
+    const norm = row.map(c=>normaliza(c));
+    if(norm.includes('codigo') && norm.some(h=>h.includes('razon social')) && norm.some(h=>h.includes('saldo') && h.includes('pendiente'))){
+      headerIdx = i; break;
+    }
+  }
+  if(headerIdx===-1) return {importados:0, sinCodigo:[]};
+  const header = aoa[headerIdx].map(c=>normaliza(c));
+  const idxCodigo = header.indexOf('codigo');
+  const idxRazonSocial = header.findIndex(h=>h.includes('razon social'));
+  const idxCantDocs = header.findIndex(h=>h.includes('cant') && h.includes('documentos'));
+  const idxSaldoPendiente = header.findIndex(h=>h.includes('saldo') && h.includes('pendiente'));
+  let importados = 0;
+  const sinCodigo = [];
+  for(let i=headerIdx+1;i<aoa.length;i++){
+    const row = aoa[i] || [];
+    const noVacias = row.filter(c=>c!==null && c!=='');
+    // Esta tabla del reporte termina en la primera fila en blanco — no hay
+    // que seguir leyendo después: algunos de estos archivos traen pegada
+    // debajo otra tabla distinta (ej. una planilla de reparto de pagos por
+    // forma de pago armada a mano) con columnas que nada tienen que ver, y
+    // si se sigue leyendo con los índices de esta tabla se generan filas
+    // basura (hasta la fila de "TOTAL" general, tomada como si fuera un
+    // proveedor más). Cortar acá es más seguro que adivinar dónde termina.
+    if(noVacias.length===0) break;
+    const codigo = idxCodigo>=0 ? row[idxCodigo] : null;
+    const razonSocial = idxRazonSocial>=0 ? row[idxRazonSocial] : null;
+    const saldoPendiente = idxSaldoPendiente>=0 ? row[idxSaldoPendiente] : null;
+    const cantDocs = idxCantDocs>=0 ? Number(row[idxCantDocs]) : null;
+    if(!razonSocial || typeof saldoPendiente !== 'number') continue;
+    const tieneCodigo = codigo!==null && codigo!=='';
+    // Filas sin Código de Tempo: no vienen del reporte de Compras de
+    // SimpleTempo (ej. algo agregado a mano en la planilla, como un pago de
+    // AFIP). Se importan igual porque hay que pagarlas, pero se avisa
+    // aparte porque no tienen documento real en Tempo para conciliar
+    // después con la Orden de Pago.
+    if(!tieneCodigo) sinCodigo.push(razonSocial.toString());
+    const prov = buscarOCrearProveedorPorNombre(razonSocial.toString());
+    const cantDocsNum = cantDocs && !isNaN(cantDocs) ? cantDocs : 1;
+    state.documentos.push({
+      id: uid(),
+      proveedorId: prov.id,
+      numero: cantDocsNum>1 ? `Total (${cantDocsNum} docs.)` : (tieneCodigo ? `Cód. ${codigo}` : '—'),
+      fechaVencimiento: '',
+      monto: round2(saldoPendiente)
+    });
+    importados++;
+  }
+  return {importados, sinCodigo};
+}
+
+function importarArchivo(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  // Antes de sumar documentos nuevos, si queda algo de una carga anterior sin
+  // resolver (documentos y/o una propuesta ya aprobada) hay que confirmar qué
+  // hacer: si no, el archivo nuevo se suma arriba de los datos viejos y, peor,
+  // una propuesta aprobada la semana pasada puede seguir figurando como
+  // "✔ Propuesta aprobada" esta semana sin que nadie la haya tocado ahora.
+  if(state.propuestaAprobada || state.documentos.length>0){
+    const detalle = state.propuestaAprobada
+      ? `Hay una propuesta aprobada ("${state.propuestaAprobada.titulo}", ${formatFecha(state.propuestaAprobada.fecha)}) y ${state.documentos.length} documento(s) cargado(s).`
+      : `Hay ${state.documentos.length} documento(s) cargado(s) de una importación anterior.`;
+    const continuar = confirm(`${detalle}\n\nPara importar el archivo nuevo primero hay que limpiar la carga anterior (si había una propuesta aprobada, su checklist de Órdenes de Pago se archiva en el historial, igual que con "Nueva carga semanal").\n\n¿Limpiar y continuar con la importación?`);
+    if(!continuar){ evt.target.value=''; return; }
+    if(state.propuestaAprobada){
+      state.historialOP.push({
+        titulo: state.propuestaAprobada.titulo,
+        fechaAprobada: state.propuestaAprobada.fecha,
+        fechaCierre: dateToISO(new Date()),
+        ordenes: state.ordenesPago
+      });
+    }
+    state.documentos = [];
+    state.propuestaAprobada = null;
+    state.ordenesPago = [];
+    document.getElementById('propuestas-container').innerHTML='';
+    renderOrdenesPago();
+  }
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      let importados = importarDocumentosPlano(ws);
+      let sinFechaPorProveedor = false;
+      let conVencimientoReal = false;
+      let sinCodigo = [];
+      if(importados===0){
+        // Probar SIEMPRE el formato "Detallado" (con Fecha Vto. por comprobante)
+        // antes que el viejo de solo-totales: el encabezado del viejo también
+        // matchea contra este archivo nuevo, y si se probara primero contaría
+        // cada comprobante y su fila de "Total deuda proveedor X" por separado.
+        const rDet = importarDocumentosDetalladoPorProveedor(ws);
+        importados = rDet.importados;
+        sinCodigo = rDet.sinCodigo;
+        if(importados>0) conVencimientoReal = true;
+      }
+      if(importados===0){ importados = importarDocumentosAgrupados(ws); }
+      if(importados===0){
+        const r = importarDocumentosPorProveedorSimpleTempo(ws);
+        importados = r.importados;
+        sinCodigo = r.sinCodigo;
+        if(importados>0) sinFechaPorProveedor = true;
+      }
+      guardarEstado();
+      renderProveedores();
+      renderDocumentos();
+      if(importados>0){
+        if(sinFechaPorProveedor){
+          let msg = `Se importaron ${importados} proveedor(es) con saldo pendiente.\n\nOjo: este archivo de SimpleTempo trae el total por proveedor, no la fecha de vencimiento de cada comprobante — quedaron sin fecha y la herramienta los va a tratar como los de menor prioridad al armar la propuesta. Si necesitás que se respete el vencimiento real de cada documento, avisame y lo traigo aparte.`;
+          if(sinCodigo.length){
+            msg += `\n\nAdemás, estas filas no tienen Código de Tempo (no vienen del reporte de Compras, puede que se hayan agregado a mano en la planilla) — revisalas, porque no se va a poder generar la Orden de Pago automática para ellas:\n- ${sinCodigo.join('\n- ')}`;
+          }
+          alert(msg);
+        }else{
+          let msg = `Se importaron ${importados} documento(s)${conVencimientoReal ? ', con la fecha de vencimiento real de cada comprobante — la propuesta va a priorizar pagar primero lo más vencido.' : '.'}`;
+          if(sinCodigo.length){
+            msg += `\n\nOjo: estas filas no tienen Código de Tempo (no vienen del reporte de Compras, puede que se hayan agregado a mano en la planilla) — revisalas, porque no se va a poder generar la Orden de Pago automática para ellas:\n- ${sinCodigo.join('\n- ')}`;
+          }
+          alert(msg);
+        }
+      }else{
+        alert('No se encontraron documentos para importar. Verificá el formato del archivo.');
+      }
+    }catch(err){
+      console.error(err);
+      alert('No se pudo leer el archivo. Verificá el formato.');
+    }
+    evt.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderDocumentos(){
+  const tbody = document.querySelector('#doc-table tbody');
+  tbody.innerHTML='';
+  const ordenados = [...state.documentos].sort((a,b)=> fechaOrdenValor(a.fechaVencimiento) - fechaOrdenValor(b.fechaVencimiento));
+  let total = 0;
+  ordenados.forEach(d=>{
+    const prov = state.proveedores.find(p=>p.id===d.proveedorId);
+    total += Number(d.monto)||0;
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-doc-id', d.id);
+    const reducido = d.montoOriginal!==undefined && Number(d.montoOriginal)!==Number(d.monto);
+    const montoCell = `<input type="number" min="0" step="0.01" value="${Number(d.monto)||0}" style="min-width:110px" title="${reducido?('Monto original: '+money(d.montoOriginal).replace(/"/g,'')):''}" onchange="actualizarMontoDocumento('${d.id}',this.value,this.closest('tr'))">`
+      + (reducido?`<div class="muted" style="font-size:11px">antes ${money(d.montoOriginal)}</div>`:'');
+    const vencCell = d.fechaVencimiento
+      ? `${formatFecha(d.fechaVencimiento)}${esVencida(d.fechaVencimiento)?' <span class="tag tag-bad">Vencida</span>':''}`
+      : '<span class="muted">Sin fecha (total agrupado)</span>';
+    tr.innerHTML = `<td>${escapeHtml(prov?prov.nombre:'—')}</td><td>${escapeHtml(d.numero)}</td><td>${vencCell}</td><td>${montoCell}</td>
+      <td><button class="btn-danger small-btn" onclick="eliminarDocumento('${d.id}')">Eliminar</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('doc-empty').style.display = state.documentos.length? 'none':'block';
+  document.getElementById('doc-count').textContent = state.documentos.length + ' documento(s) — ' + money(total);
+  document.getElementById('doc-total-monto').textContent = money(total);
+}
+
+/* ---------- DISPONIBILIDAD ---------- */
+function sumaCheques(lista){
+  return round2((lista||[]).reduce((s,ch)=>s+(Number(ch.importe)||0),0));
+}
+
+function cargarDisponibilidadUI(){
+  document.getElementById('disp-efectivo').value = state.disponibilidad.efectivo || '';
+  BANCOS.forEach(b=>{
+    document.getElementById('disp-banco-'+b).value = (state.disponibilidad.bancos && state.disponibilidad.bancos[b]) || '';
+  });
+  renderChequesTabla();
+  actualizarTotalDisponible();
+}
+
+function guardarDisponibilidad(){
+  state.disponibilidad.efectivo = Number(document.getElementById('disp-efectivo').value)||0;
+  if(!state.disponibilidad.bancos) state.disponibilidad.bancos = { Macro:0, Roela:0, Galicia:0 };
+  BANCOS.forEach(b=>{
+    state.disponibilidad.bancos[b] = Number(document.getElementById('disp-banco-'+b).value)||0;
+  });
+  guardarEstado();
+  actualizarTotalDisponible();
+}
+
+function actualizarTotalDisponible(){
+  const d = state.disponibilidad;
+  const total = (d.efectivo||0) + sumaBancos(d.bancos) + sumaCheques(d.cheques);
+  document.getElementById('disp-total').textContent = money(total);
+}
+
+function agregarChequeManual(){
+  const numero = document.getElementById('ch-numero').value.trim();
+  const tipo = document.getElementById('ch-tipo').value === 'electronico' ? 'electronico' : 'fisico';
+  const fecha = document.getElementById('ch-fecha').value;
+  const importe = Number(document.getElementById('ch-importe').value);
+  if(!numero || !importe){ alert('Completá número de cheque e importe.'); return; }
+  state.disponibilidad.cheques.push({ id: uid(), numero, tipo, codigoTempo: null, fecha, importe });
+  document.getElementById('ch-numero').value = '';
+  document.getElementById('ch-fecha').value = '';
+  document.getElementById('ch-importe').value = '';
+  guardarEstado();
+  renderChequesTabla();
+  actualizarTotalDisponible();
+}
+
+function eliminarCheque(id){
+  state.disponibilidad.cheques = state.disponibilidad.cheques.filter(ch=>ch.id!==id);
+  guardarEstado();
+  renderChequesTabla();
+  actualizarTotalDisponible();
+}
+
+/* Permite corregir el tipo (Físico/Electrónico) de un cheque ya cargado,
+   por si la detección automática al importar se equivocó (se infiere del
+   número: los echeq de SimpleTempo vienen con un prefijo de letra, ej.
+   "E69648589"; un cheque físico es puramente numérico). */
+function actualizarTipoCheque(id, tipo, tr){
+  const ch = state.disponibilidad.cheques.find(c=>c.id===id);
+  if(!ch) return;
+  ch.tipo = tipo==='electronico' ? 'electronico' : 'fisico';
+  guardarEstado();
+  if(tr) flashGuardado(tr);
+}
+
+function renderChequesTabla(){
+  const lista = state.disponibilidad.cheques || [];
+  const tbody = document.querySelector('#ch-table tbody');
+  tbody.innerHTML = '';
+  lista.forEach(ch=>{
+    const tr = document.createElement('tr');
+    const esElectronico = ch.tipo==='electronico';
+    const optsTipo = `<option value="fisico" ${!esElectronico?'selected':''}>Físico</option><option value="electronico" ${esElectronico?'selected':''}>Electrónico</option>`;
+    tr.innerHTML = `<td>${escapeHtml(ch.numero)}</td>
+      <td><select onchange="actualizarTipoCheque('${ch.id}',this.value,this.closest('tr'))">${optsTipo}</select></td>
+      <td>${ch.codigoTempo?escapeHtml(ch.codigoTempo):'<span class="muted">— (cargado a mano)</span>'}</td><td>${ch.fecha?formatFecha(ch.fecha):'—'}</td><td>${money(ch.importe)}</td>
+      <td><button class="btn-danger small-btn" onclick="eliminarCheque('${ch.id}')">Eliminar</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('ch-empty').style.display = lista.length? 'none':'block';
+  document.getElementById('ch-total').textContent = money(sumaCheques(lista));
+}
+
+/* Importa el listado "Cheques en Cartera" del sistema: viene agrupado por mes
+   (filas "MM/AAAA" y "Total de cheques para el mes ..." que hay que ignorar),
+   con columnas Emision/Cobro/.../Nº Cheque/ChequeID/Monto. En vez de tratar de
+   detectar cada fila de encabezado de grupo o de total una por una, se toma
+   como fila de cheque válida cualquiera que tenga fecha de Cobro válida +
+   Nº de cheque + Monto numérico — eso alcanza para filtrar los separadores
+   de mes y los totales sin depender del texto exacto de esas filas. */
+function importarChequesCartera(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+      let headerIdx = -1;
+      for(let i=0;i<aoa.length;i++){
+        const row = aoa[i] || [];
+        const norm = row.map(c=>normaliza(c));
+        // Formato real del export web de SimpleTempo ("Estado Actual de
+        // Cheques"): Código | Banco | Número | Estado | Propio | Fecha de
+        // cobro | ... | Sucursal | ... | Monto — la columna del número de
+        // cheque se llama "Número", no "Nº Cheque"/"Cheque", así que hace
+        // falta detectarla por "código"+"numero"+"estado" en vez de por la
+        // palabra "cheque" (que no aparece en ningún encabezado real).
+        const esFormatoWeb = norm.some(h=>h==='codigo') && norm.some(h=>h==='numero') && norm.some(h=>h.includes('estado')) && norm.some(h=>h.includes('monto'));
+        const esFormatoViejo = norm.some(h=>h.includes('cobro')) && norm.some(h=>h.includes('monto')) && norm.some(h=>h.includes('cheque') && !h.includes('id'));
+        if(esFormatoWeb || esFormatoViejo){
+          headerIdx = i; break;
+        }
+      }
+      if(headerIdx===-1){
+        alert('No se encontró el formato esperado (columnas Cobro, Nº Cheque y Monto).');
+        evt.target.value = '';
+        return;
+      }
+      const header = aoa[headerIdx].map(c=>normaliza(c));
+      const idxCobro = header.findIndex(h=>h.includes('cobro'));
+      const idxMonto = header.findIndex(h=>h.includes('monto'));
+      const idxNumero = header.findIndex(h=>h==='numero') !== -1 ? header.findIndex(h=>h==='numero') : header.findIndex(h=>h.includes('cheque') && !h.includes('id'));
+      // "Código"/"ChequeID": el identificador interno de Tempo para este cheque
+      // (es la columna "Código" del informe "Estado Actual de Cheques"). Antes
+      // se descartaba; hace falta para poder referenciar el cheque real cuando
+      // se arma la Orden de Pago por API (Checks[].CheckId).
+      const idxCodigo = header.findIndex(h=>(h.includes('cheque') && h.includes('id')) || h==='codigo' || h.includes('codigo'));
+      // Filtros de alcance: si el archivo trae "Estado" y/o "Sucursal" (el
+      // export web los tiene siempre), nos quedamos solo con cheques que
+      // sigan en cartera y de la sucursal Embotelladora — nunca de "Familia".
+      const idxEstado = header.findIndex(h=>h.includes('estado'));
+      const idxSucursal = header.findIndex(h=>h.includes('sucursal'));
+      const existentes = new Set(state.disponibilidad.cheques.map(ch=>ch.numero));
+      let agregados = 0, omitidos = 0, fueraDeAlcance = 0;
+      for(let i=headerIdx+1; i<aoa.length; i++){
+        const row = aoa[i] || [];
+        const fechaRaw = idxCobro>=0 ? row[idxCobro] : null;
+        const importe = idxMonto>=0 ? row[idxMonto] : null;
+        const numeroRaw = idxNumero>=0 ? row[idxNumero] : null;
+        const codigoRaw = idxCodigo>=0 ? row[idxCodigo] : null;
+        const fechaCobro = parseFechaFlexible(fechaRaw);
+        if(!fechaCobro || typeof importe!=='number' || numeroRaw===null || numeroRaw==='') continue;
+        if(idxEstado>=0){
+          const estadoNorm = normaliza(row[idxEstado]);
+          if(estadoNorm && !estadoNorm.includes('cartera')) { fueraDeAlcance++; continue; }
+        }
+        if(idxSucursal>=0){
+          const sucursalNorm = normaliza(row[idxSucursal]);
+          if(sucursalNorm && sucursalNorm!=='embotelladora') { fueraDeAlcance++; continue; }
+        }
+        const numero = numeroRaw.toString().trim().replace(/^#/, '');
+        if(existentes.has(numero)){ omitidos++; continue; }
+        const codigoTempo = (codigoRaw!==null && codigoRaw!=='') ? codigoRaw.toString().trim() : null;
+        const tipo = detectarTipoCheque(numeroRaw);
+        state.disponibilidad.cheques.push({ id: uid(), numero, tipo, codigoTempo, fecha: dateToISO(fechaCobro), importe: round2(importe) });
+        existentes.add(numero);
+        agregados++;
+      }
+      if(agregados===0 && omitidos===0 && fueraDeAlcance===0){
+        alert('No se encontraron cheques en el archivo.');
+        evt.target.value = '';
+        return;
+      }
+      guardarEstado();
+      renderChequesTabla();
+      actualizarTotalDisponible();
+      alert(`Se agregaron ${agregados} cheque(s)${omitidos?` (${omitidos} ya estaban cargados y se omitieron)`:''}${fueraDeAlcance?` (${fueraDeAlcance} fuera de alcance — no "En cartera" y/o no de Embotelladora, se ignoraron)`:''}.`);
+    }catch(err){
+      console.error(err);
+      alert('No se pudo leer el archivo de cheques.');
+    }
+    evt.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ---------- MOTOR DE PROPUESTAS ---------- */
+/* "cheque:fisico" y "cheque:electronico" son pools específicos (solo
+   cheques de ese tipo); "cheque" a secas sigue significando "cualquier
+   cheque", para proveedores a los que no les importa cuál — incluyendo la
+   condición "Cheque Físico + Echeq" agregada el 01/11/2026 a pedido de
+   Claudia (combina los dos tipos en vez de forzar un orden entre ellos).
+   "saldoBanco:Macro" / "saldoBanco:Roela" / "saldoBanco:Galicia" son los
+   pools de cada banco (01/11/2026): "Transferencia/Banco" ya no apunta a un
+   único saldo, sino al banco que tenga asignado ESE proveedor en la
+   pestaña 1 (bancoTransferencia, Macro por defecto). */
+function bancoPoolDeProveedor(prov){
+  const banco = (prov && prov.bancoTransferencia && BANCOS.includes(prov.bancoTransferencia)) ? prov.bancoTransferencia : 'Macro';
+  return `saldoBanco:${banco}`;
+}
+function medioToPool(medio, prov){
+  switch(medio){
+    case 'Efectivo': return 'efectivo';
+    case 'Cheque': return 'cheque';
+    case 'Cheque Físico': return 'cheque:fisico';
+    case 'Cheque Electrónico': return 'cheque:electronico';
+    case 'Cheque Físico + Echeq': return 'cheque';
+    case 'Canje': return 'canje';
+    case 'Transferencia/Banco': return bancoPoolDeProveedor(prov);
+    default: return bancoPoolDeProveedor(prov);
+  }
+}
+function esPoolCheque(pool){ return pool==='cheque' || pool==='cheque:fisico' || pool==='cheque:electronico'; }
+function tipoDePool(pool){ return pool==='cheque:fisico' ? 'fisico' : pool==='cheque:electronico' ? 'electronico' : null; }
+function esPoolBanco(pool){ return typeof pool==='string' && pool.indexOf('saldoBanco:')===0; }
+function bancoDePool(pool){ return pool.split(':')[1]; }
+const POOL_LABEL = { efectivo:'Efectivo', cheque:'Cheque', 'cheque:fisico':'Cheque Físico', 'cheque:electronico':'Cheque Electrónico', canje:'Canje' };
+BANCOS.forEach(b=>{ POOL_LABEL[`saldoBanco:${b}`] = `Banco ${b}`; });
+
+/* Arma el texto de "fondos usados" para un objeto de usos, incluyendo
+   número y fecha de cada cheque entregado (y si es Físico o Electrónico).
+   01/11/2026: "Banco" ahora indica también de qué banco (usos.banco). */
+function formatUsoTexto(usos){
+  const partes = [];
+  if(usos.efectivo) partes.push(`Efectivo: ${money(usos.efectivo)}`);
+  if(usos.saldoBanco) partes.push(`Banco ${usos.banco||'Macro'}: ${money(usos.saldoBanco)}`);
+  if(usos.canje) partes.push(`Canje: ${money(usos.canje)}`);
+  (usos.cheque||[]).forEach(ch=>{
+    const fechaTxt = ch.fecha ? ` (${formatFecha(ch.fecha)})` : '';
+    const tipoTxt = ch.tipo==='electronico' ? ' Electrónico' : ch.tipo==='fisico' ? ' Físico' : '';
+    partes.push(`Cheque${tipoTxt} Nº ${escapeHtml(ch.numero)}${fechaTxt}: ${money(ch.importe)}`);
+  });
+  return partes.join(' · ') || '—';
+}
+
+/* Orden general de fondos cuando no aplica la forma de pago habitual del proveedor
+   (o cuando esta no alcanza): primero cheques de la cartera (físicos y
+   electrónicos), después el banco asignado a ESE proveedor, y por último
+   efectivo. "__banco__" es un marcador que ordenPoolsProveedor() resuelve
+   al banco real del proveedor — nunca se usa un banco de otro proveedor
+   como respaldo general. */
+const ORDEN_GENERAL = ['cheque:fisico','cheque:electronico','__banco__','efectivo'];
+
+/* Si el proveedor eligió un tipo de cheque específico (Físico o
+   Electrónico) como forma principal o alternativa, no se lo sustituye en
+   silencio por el otro tipo a través del orden general — si hiciera falta
+   el otro tipo, hay que elegirlo explícitamente como forma alternativa.
+   Con "Cheque" a secas (cualquiera) o con formas que no son cheque, el
+   orden general sigue probando los dos tipos como antes. */
+function ordenPoolsProveedor(prov){
+  const principal = medioToPool(prov ? prov.medioPrincipal : null, prov);
+  const alternativo = (prov && prov.medioAlternativo) ? medioToPool(prov.medioAlternativo, prov) : null;
+  const orden = [principal];
+  if(alternativo && alternativo!==principal) orden.push(alternativo);
+  const yaEligioTipoDeCheque = orden.includes('cheque:fisico') || orden.includes('cheque:electronico');
+  const bancoProveedor = bancoPoolDeProveedor(prov);
+  ORDEN_GENERAL.forEach(p=>{
+    const resuelto = p==='__banco__' ? bancoProveedor : p;
+    if(orden.includes(resuelto)) return;
+    if(yaEligioTipoDeCheque && (resuelto==='cheque:fisico' || resuelto==='cheque:electronico')) return;
+    orden.push(resuelto);
+  });
+  return orden;
+}
+
+function round2(n){ return Math.round((n + Number.EPSILON) * 100) / 100; }
+
+/* Convierte la disponibilidad guardada (array de cheques + efectivo/banco)
+   en una copia de trabajo independiente para una propuesta, de forma que
+   generar la Opción 1 y la Opción 2 no se pisen los cheques entre sí. Los
+   cheques quedan en un único array (cada uno con su propio ch.tipo) — la
+   distinción Físico/Electrónico se aplica al elegir cuáles usar, no
+   separándolos en arrays distintos. */
+function clonarPoolsDesdeDisponibilidad(disp){
+  return {
+    efectivo: disp.efectivo || 0,
+    bancos: Object.assign({ Macro:0, Roela:0, Galicia:0 }, disp.bancos||{}),
+    cheque: (disp.cheques||[]).map(ch=>Object.assign({}, ch))
+  };
+}
+
+function totalPool(pools, pool){
+  if(pool==='canje') return Infinity; // Canje no tiene tope: cubre lo que haga falta
+  if(esPoolCheque(pool)){
+    const tipo = tipoDePool(pool);
+    const lista = tipo ? pools.cheque.filter(ch=>ch.tipo===tipo) : pools.cheque;
+    return sumaCheques(lista);
+  }
+  if(esPoolBanco(pool)) return (pools.bancos && pools.bancos[bancoDePool(pool)]) || 0;
+  return pools[pool] || 0;
+}
+
+function totalPools(pools, orden){
+  return orden.reduce((s,p)=> s + totalPool(pools,p), 0);
+}
+
+/* Asigna fondos de un pool de cheques al monto pendiente, usando cheques
+   completos: en cada paso toma el cheque más grande que no exceda lo que
+   falta cubrir (no se parten cheques). Si se pide un tipo (fisico/
+   electronico) solo considera cheques de ese tipo, pero sigue sacándolos
+   (splice) del array original para que la disponibilidad se actualice
+   igual sin importar qué pool los pidió. Devuelve los cheques usados. */
+function tomarChequesParaMonto(chequesDisponibles, montoObjetivo, tipo){
+  const usados = [];
+  let restante = montoObjetivo;
+  let progreso = true;
+  while(restante > 0.004 && progreso){
+    progreso = false;
+    let mejorIdx = -1;
+    chequesDisponibles.forEach((ch, idx)=>{
+      if(tipo && ch.tipo!==tipo) return;
+      if(ch.importe <= restante + 0.004){
+        if(mejorIdx===-1 || ch.importe > chequesDisponibles[mejorIdx].importe) mejorIdx = idx;
+      }
+    });
+    if(mejorIdx>=0){
+      const [ch] = chequesDisponibles.splice(mejorIdx,1);
+      usados.push(ch);
+      restante = round2(restante - ch.importe);
+      progreso = true;
+    }
+  }
+  return { usados, restante: round2(restante) };
+}
+
+/* Simula el pago de un documento sin tocar los pools originales: trabaja
+   sobre una copia local (los arrays de cheques se clonan) y devuelve tanto
+   los usos como el estado resultante de los pools. El llamador decide si
+   aplica ese resultado (aplicarPools) o lo descarta si el pago no cerró.
+   Los cheques usados quedan todos en usos.cheque (un solo array, cada uno
+   con su propio tipo) sin importar si vinieron de un pool "cheque",
+   "cheque:fisico" o "cheque:electronico". */
+function commitPago(pools, monto, orden){
+  const poolsLocal = {
+    efectivo: pools.efectivo,
+    bancos: Object.assign({}, pools.bancos),
+    cheque: pools.cheque.slice()
+  };
+  let restante = monto;
+  // usos.saldoBanco/usos.banco: un proveedor tiene un solo banco asignado
+  // (bancoTransferencia), así que estos dos campos alcanzan para decir
+  // cuánto y de qué banco — no hace falta un objeto por banco acá, a
+  // diferencia de "pools.bancos" que sí necesita llevar las 3 disponibilidades
+  // en paralelo mientras se arma toda la propuesta.
+  const usos = { efectivo:0, saldoBanco:0, banco:null, cheque:[], canje:0 };
+  for(const pool of orden){
+    if(restante<=0.004) break;
+    if(pool==='canje'){
+      // Canje no tiene fondo finito: cubre todo lo que quede pendiente.
+      usos.canje = round2(usos.canje + restante);
+      restante = 0;
+      continue;
+    }
+    if(esPoolCheque(pool)){
+      const { usados } = tomarChequesParaMonto(poolsLocal.cheque, restante, tipoDePool(pool));
+      if(usados.length){
+        usos.cheque = usos.cheque.concat(usados);
+        const usado = round2(usados.reduce((s,ch)=>s+ch.importe,0));
+        restante = round2(restante - usado);
+      }
+    }else if(esPoolBanco(pool)){
+      const banco = bancoDePool(pool);
+      const disp = poolsLocal.bancos[banco] || 0;
+      if(disp>0){
+        const usar = Math.min(disp, restante);
+        poolsLocal.bancos[banco] = round2(disp - usar);
+        usos.saldoBanco = round2(usos.saldoBanco + usar);
+        usos.banco = banco;
+        restante = round2(restante - usar);
+      }
+    }else{
+      const disp = poolsLocal[pool];
+      if(disp>0){
+        const usar = Math.min(disp, restante);
+        poolsLocal[pool] = round2(disp - usar);
+        usos[pool] = round2(usos[pool] + usar);
+        restante = round2(restante - usar);
+      }
+    }
+  }
+  return { usos, restante: round2(restante), poolsResultantes: poolsLocal };
+}
+
+function aplicarPools(pools, poolsResultantes){
+  pools.efectivo = poolsResultantes.efectivo;
+  pools.bancos = poolsResultantes.bancos;
+  pools.cheque = poolsResultantes.cheque;
+}
+
+function proveedorDe(id){ return state.proveedores.find(p=>p.id===id); }
+
+/* Suma total usado (en $) para un objeto de usos, considerando que los
+   cheques vienen como array de objetos y efectivo/banco/canje como números. */
+function totalUsado(usos){
+  return round2((usos.efectivo||0) + (usos.saldoBanco||0) + (usos.canje||0) + sumaCheques(usos.cheque));
+}
+
+/* Agrupa los resultados de una propuesta (que vienen por documento) en un
+   detalle por proveedor: suma montos, fondos usados y cantidad de documentos. */
+function agruparPorProveedor(resultados){
+  const mapa = new Map();
+  resultados.forEach(r=>{
+    const key = r.proveedor ? r.proveedor.id : '—';
+    if(!mapa.has(key)){
+      mapa.set(key, {
+        proveedor: r.proveedor,
+        totalDoc: 0, pagado: 0, pendiente: 0,
+        usos: { efectivo:0, saldoBanco:0, banco:null, cheque:[], canje:0 },
+        cantidadDocs: 0, completos: 0, parciales: 0, sinPago: 0
+      });
+    }
+    const g = mapa.get(key);
+    g.totalDoc = round2(g.totalDoc + r.doc.monto);
+    g.pagado = round2(g.pagado + r.pagado);
+    g.pendiente = round2(g.pendiente + r.pendiente);
+    g.cantidadDocs++;
+    if(r.estado==='Completo') g.completos++;
+    else if(r.estado==='Parcial') g.parciales++;
+    else g.sinPago++;
+    g.usos.efectivo = round2(g.usos.efectivo + (r.usos.efectivo||0));
+    g.usos.saldoBanco = round2(g.usos.saldoBanco + (r.usos.saldoBanco||0));
+    // Un mismo proveedor usa siempre el mismo banco (bancoTransferencia es
+    // un dato del proveedor, no del documento), así que alcanza con
+    // quedarse con el primero que venga informado.
+    if(!g.usos.banco && r.usos.banco) g.usos.banco = r.usos.banco;
+    g.usos.canje = round2((g.usos.canje||0) + (r.usos.canje||0));
+    g.usos.cheque = g.usos.cheque.concat(r.usos.cheque||[]);
+  });
+  const grupos = Array.from(mapa.values()).map(g=>{
+    let estado;
+    if(g.completos===g.cantidadDocs) estado = 'Completo';
+    else if(g.pagado>0) estado = 'Parcial';
+    else estado = 'Sin pago';
+    return Object.assign(g, { estado });
+  });
+  grupos.sort((a,b)=>{
+    const na = a.proveedor ? a.proveedor.nombre : '';
+    const nb = b.proveedor ? b.proveedor.nombre : '';
+    return na.localeCompare(nb, 'es');
+  });
+  return grupos;
+}
+
+function generarMaximaCobertura(docs, dispInicial){
+  const pools = clonarPoolsDesdeDisponibilidad(dispInicial);
+  const ordenados = [...docs].sort((a,b)=> fechaOrdenValor(a.fechaVencimiento)-fechaOrdenValor(b.fechaVencimiento) || a.monto-b.monto);
+  const resultados = ordenados.map(d=>{
+    const prov = proveedorDe(d.proveedorId);
+    const orden = ordenPoolsProveedor(prov);
+    const { usos, restante, poolsResultantes } = commitPago(pools, d.monto, orden);
+    aplicarPools(pools, poolsResultantes);
+    const pagado = round2(d.monto - restante);
+    const estado = restante<=0.004 ? 'Completo' : (pagado>0 ? 'Parcial' : 'Sin pago');
+    return { doc:d, proveedor: prov, pagado, pendiente: restante, estado, usos };
+  });
+  return { resultados, poolsRestantes: pools };
+}
+
+function generarPagoCompleto(docs, dispInicial){
+  const pools = clonarPoolsDesdeDisponibilidad(dispInicial);
+  const pendientesIds = new Set(docs.map(d=>d.id));
+  const resultadosMap = {};
+
+  function intentarPagar(d){
+    const prov = proveedorDe(d.proveedorId);
+    const orden = ordenPoolsProveedor(prov);
+    if(totalPools(pools, orden) >= d.monto - 0.004){
+      const { usos, restante, poolsResultantes } = commitPago(pools, d.monto, orden);
+      // Los cheques enteros pueden dejar un resto que no cierre exacto contra
+      // el total teórico; si eso pasa, descartamos la simulación (no se aplica
+      // a los pools) y el documento se reintenta en el paso 2 o queda sin pago.
+      if(restante<=0.004){
+        aplicarPools(pools, poolsResultantes);
+        resultadosMap[d.id] = { doc:d, proveedor: prov, pagado: d.monto, pendiente:0, estado:'Completo', usos };
+        pendientesIds.delete(d.id);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Paso 1: prioridad por vencimiento, solo pagos completos
+  [...docs].sort((a,b)=> fechaOrdenValor(a.fechaVencimiento)-fechaOrdenValor(b.fechaVencimiento))
+    .forEach(d=>{ if(pendientesIds.has(d.id)) intentarPagar(d); });
+
+  // Paso 2: con el remanente, maximizar uso de fondos (mayor monto primero)
+  [...docs].filter(d=>pendientesIds.has(d.id)).sort((a,b)=> b.monto - a.monto)
+    .forEach(d=>{ if(pendientesIds.has(d.id)) intentarPagar(d); });
+
+  // Los que quedaron sin cubrir
+  docs.forEach(d=>{
+    if(pendientesIds.has(d.id)){
+      const prov = proveedorDe(d.proveedorId);
+      resultadosMap[d.id] = { doc:d, proveedor: prov, pagado:0, pendiente:d.monto, estado:'Sin pago', usos:{} };
+    }
+  });
+
+  const resultados = [...docs].sort((a,b)=> fechaOrdenValor(a.fechaVencimiento)-fechaOrdenValor(b.fechaVencimiento))
+    .map(d=>resultadosMap[d.id]);
+
+  return { resultados, poolsRestantes: pools };
+}
+
+function generarPropuestas(){
+  if(!state.documentos.length){ alert('Cargá al menos un documento a pagar.'); return; }
+  const disp = state.disponibilidad;
+  const propA = generarMaximaCobertura(state.documentos, disp);
+  const propB = generarPagoCompleto(state.documentos, disp);
+  const cont = document.getElementById('propuestas-container');
+  cont.innerHTML = '';
+  cont.appendChild(renderPropuesta('A', 'Opción 1 · Máxima cobertura', 'Paga a la mayor cantidad de proveedores posible, priorizando vencimientos, aunque algunos pagos queden parciales.', propA, disp));
+  cont.appendChild(renderPropuesta('B', 'Opción 2 · Pago completo selectivo', 'Solo paga documentos en su totalidad; prioriza vencimientos y luego maximiza el uso de fondos remanentes, sin dejar pagos parciales.', propB, disp));
+}
+
+function renderPropuesta(idKey, titulo, desc, propuesta, dispInicial){
+  const card = document.createElement('div');
+  card.className = 'panel prop-card';
+  const { resultados, poolsRestantes } = propuesta;
+
+  const totalDoc = resultados.reduce((s,r)=> s + r.doc.monto, 0);
+  const totalPagado = resultados.reduce((s,r)=> s + r.pagado, 0);
+  const totalPendiente = resultados.reduce((s,r)=> s + r.pendiente, 0);
+  const completos = resultados.filter(r=>r.estado==='Completo').length;
+  const parciales = resultados.filter(r=>r.estado==='Parcial').length;
+  const sinPago = resultados.filter(r=>r.estado==='Sin pago').length;
+
+  const filas = resultados.map(r=>{
+    const tagClass = r.estado==='Completo' ? 'tag-ok' : (r.estado==='Parcial' ? 'tag-warn' : 'tag-bad');
+    const usosTxt = formatUsoTexto(r.usos);
+    return `<tr>
+      <td>${formatFecha(r.doc.fechaVencimiento)}</td>
+      <td>${escapeHtml(r.proveedor ? r.proveedor.nombre : '—')}</td>
+      <td>${escapeHtml(r.doc.numero)}</td>
+      <td>${money(r.doc.monto)}</td>
+      <td><span class="fund-usage">${usosTxt}</span></td>
+      <td>${money(r.pagado)}</td>
+      <td><span class="tag ${tagClass}">${r.estado}</span></td>
+    </tr>`;
+  }).join('');
+
+  const porProveedor = agruparPorProveedor(resultados);
+  const filasProveedor = porProveedor.map(g=>{
+    const tagClass = g.estado==='Completo' ? 'tag-ok' : (g.estado==='Parcial' ? 'tag-warn' : 'tag-bad');
+    const usosTxt = formatUsoTexto(g.usos);
+    const nombre = g.proveedor ? g.proveedor.nombre : '—';
+    const cuit = g.proveedor && g.proveedor.cuit ? g.proveedor.cuit : '—';
+    return `<tr>
+      <td>${escapeHtml(nombre)}</td>
+      <td>${escapeHtml(cuit)}</td>
+      <td>${g.cantidadDocs}</td>
+      <td>${money(g.totalDoc)}</td>
+      <td><span class="fund-usage">${usosTxt}</span></td>
+      <td>${money(g.pagado)}</td>
+      <td>${money(g.pendiente)}</td>
+      <td><span class="tag ${tagClass}">${g.estado}</span></td>
+    </tr>`;
+  }).join('');
+
+  card.innerHTML = `
+    <h3>${titulo}</h3>
+    <div class="desc">${desc}</div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${money(totalPagado)}</div><div class="l">Total a pagar hoy</div></div>
+      <div class="kpi"><div class="v">${money(totalPendiente)}</div><div class="l">Queda pendiente</div></div>
+      <div class="kpi"><div class="v">${completos}${parciales?(' + '+parciales+' parc.'):''}</div><div class="l">Docs. cubiertos</div></div>
+      <div class="kpi"><div class="v">${sinPago}</div><div class="l">Sin pago</div></div>
+    </div>
+    <div class="btn-row" style="margin-top:0; margin-bottom:8px">
+      <button id="btn-prov-${idKey}" class="btn-primary small-btn" onclick="cambiarVistaPropuesta('${idKey}','prov')">Por proveedor</button>
+      <button id="btn-doc-${idKey}" class="btn-secondary small-btn" onclick="cambiarVistaPropuesta('${idKey}','doc')">Por documento</button>
+    </div>
+    <div id="vista-prov-${idKey}">
+      <table>
+        <thead><tr><th>Proveedor</th><th>CUIT</th><th>Docs.</th><th>Monto</th><th>Fondos usados</th><th>Pagado</th><th>Pendiente</th><th>Estado</th></tr></thead>
+        <tbody>${filasProveedor || '<tr><td colspan="8" class="empty">Sin documentos</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div id="vista-doc-${idKey}" style="display:none">
+      <table>
+        <thead><tr><th>Vto.</th><th>Proveedor</th><th>N° Doc</th><th>Monto</th><th>Fondos usados</th><th>Pagado</th><th>Estado</th></tr></thead>
+        <tbody>${filas || '<tr><td colspan="7" class="empty">Sin documentos</td></tr>'}</tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:10px">
+      Remanente tras esta propuesta: Cheques ${money(sumaCheques(poolsRestantes.cheque))} (${poolsRestantes.cheque.length} cheque(s)) ·
+      ${BANCOS.map(b=>`Banco ${b} ${money(poolsRestantes.bancos[b]||0)}`).join(' · ')} ·
+      Efectivo ${money(poolsRestantes.efectivo)}
+    </p>
+    <footer class="actions btn-row" style="margin-top:0">
+      <button class="btn-secondary small-btn" id="export-${idKey}">Descargar Excel</button>
+      <button class="btn-accent small-btn" id="aprobar-${idKey}">Aprobar esta propuesta</button>
+    </footer>
+  `;
+  card.querySelector(`#export-${idKey}`).addEventListener('click', async (evt)=>{
+    const btn = evt.currentTarget;
+    const textoOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Generando...';
+    try{
+      await exportarExcel(titulo, resultados, poolsRestantes);
+    }catch(err){
+      console.error(err);
+      alert('No se pudo generar el Excel.');
+    }finally{
+      btn.disabled = false;
+      btn.textContent = textoOriginal;
+    }
+  });
+  card.querySelector(`#aprobar-${idKey}`).addEventListener('click', ()=>{
+    aprobarPropuesta(idKey, titulo, resultados, poolsRestantes);
+  });
+  actualizarBotonAprobar(card, idKey);
+  return card;
+}
+
+/* Refleja en el botón "Aprobar esta propuesta" de una card si esa opción
+   (u otra) ya fue aprobada, sin tener que volver a generar las propuestas. */
+function actualizarBotonAprobar(card, idKey){
+  const btn = card.querySelector(`#aprobar-${idKey}`);
+  if(!btn) return;
+  if(state.propuestaAprobada && state.propuestaAprobada.idKey===idKey){
+    btn.textContent = '✔ Propuesta aprobada';
+    btn.disabled = true;
+    btn.classList.remove('btn-accent');
+    btn.classList.add('btn-secondary');
+  }else if(state.propuestaAprobada){
+    btn.textContent = 'Aprobar esta propuesta';
+    btn.disabled = true;
+    btn.title = 'Ya se aprobó la otra opción. Usá "Quitar aprobación" en la pestaña 5 para elegir esta.';
+  }else{
+    btn.textContent = 'Aprobar esta propuesta';
+    btn.disabled = false;
+    btn.title = '';
+  }
+}
+
+function cambiarVistaPropuesta(idKey, vista){
+  document.getElementById(`vista-prov-${idKey}`).style.display = vista==='prov' ? '' : 'none';
+  document.getElementById(`vista-doc-${idKey}`).style.display = vista==='doc' ? '' : 'none';
+  const btnProv = document.getElementById(`btn-prov-${idKey}`);
+  const btnDoc = document.getElementById(`btn-doc-${idKey}`);
+  btnProv.classList.toggle('btn-primary', vista==='prov');
+  btnProv.classList.toggle('btn-secondary', vista!=='prov');
+  btnDoc.classList.toggle('btn-primary', vista==='doc');
+  btnDoc.classList.toggle('btn-secondary', vista!=='doc');
+}
+
+/* ---------- ÓRDENES DE PAGO (TEMPO) ----------
+   Al aprobar una propuesta se congela un snapshot por proveedor (agruparPorProveedor)
+   con los mismos datos que pide la pantalla "Ordenes de Pago: Carga" de Tempo, para
+   que se puedan ir cargando a mano y llevar el control de qué falta. Esto NO carga
+   nada en Tempo automáticamente (Tempo es una aplicación de escritorio, no accesible
+   desde acá): es la lista de trabajo + trazabilidad de esa carga manual. */
+
+function conceptoPorDefecto(nombreProveedor, tituloPropuesta){
+  return 'Días y horario de retiro de pagos: Jueves y viernes de 9 a 13 hs y de 13:30 a 16 hs';
+}
+
+/* Texto "N° comprobante: $monto" por documento, para mostrar en pantalla y para
+   que el script de automatización sepa exactamente qué importe aplicarle a cada
+   factura dentro de la Orden de Pago (Tempo no acepta un monto único por
+   proveedor, aplica documento por documento). */
+function formatDocumentosTexto(documentos){
+  return (documentos||[]).map(d=>`${d.numero}: ${money(d.monto)}`).join(' · ') || '—';
+}
+
+function aprobarPropuesta(idKey, titulo, resultados, poolsRestantes){
+  if(state.propuestaAprobada){
+    alert('Ya hay una propuesta aprobada. Usá "Quitar aprobación" en la pestaña 5 antes de aprobar otra.');
+    return;
+  }
+  if(!confirm(`¿Aprobar "${titulo}"? Se va a armar el detalle de Órdenes de Pago a cargar en Tempo para los ${agruparPorProveedor(resultados).length} proveedor(es) de esta propuesta.`)) return;
+
+  const porProveedor = agruparPorProveedor(resultados).filter(g=>g.pagado>0.004);
+  const fechaHoy = dateToISO(new Date());
+  state.ordenesPago = porProveedor.map(g=>{
+    // Detalle documento por documento: Tempo aplica el pago factura por factura,
+    // no un monto único por proveedor, así que cada Orden de Pago necesita saber
+    // exactamente qué comprobante lleva qué importe (para no aplicar mal un pago).
+    const documentos = resultados
+      .filter(r => r.pagado>0.004 && (r.proveedor ? r.proveedor.id : null) === (g.proveedor ? g.proveedor.id : null))
+      .map(r => ({ numero: r.doc.numero, monto: r.pagado, fechaVencimiento: r.doc.fechaVencimiento }));
+    return {
+      id: uid(),
+      proveedorId: g.proveedor ? g.proveedor.id : null,
+      proveedorNombre: g.proveedor ? g.proveedor.nombre : '—',
+      cuit: g.proveedor && g.proveedor.cuit ? g.proveedor.cuit : '',
+      totalDoc: g.totalDoc,
+      pagado: g.pagado,
+      usosTexto: formatUsoTexto(g.usos),
+      usos: g.usos, // estructurado (efectivo/saldoBanco+banco/canje/cheque[]), para que la automatización sepa qué tipear en "Formas de Pago". OJO (01/11/2026): "banco" puede ser Macro, Roela o Galicia — el script de automatización todavía solo conoce el MethodOfPaymentId de Macro, hay que actualizarlo antes de correr en real una propuesta con proveedores de Roela/Galicia.
+      documentos,
+      sucursalDestino: '',
+      referencia: 'AR$ - Pesos Argentinos',
+      concepto: conceptoPorDefecto(g.proveedor ? g.proveedor.nombre : '—', titulo),
+      numeroOP: '',
+      cargada: false,
+      fechaCargada: ''
+    };
+  });
+  state.propuestaAprobada = { idKey, titulo, fecha: fechaHoy };
+  guardarEstado();
+  renderOrdenesPago();
+  document.querySelectorAll('.prop-card').forEach(card=>{
+    ['A','B'].forEach(k=>actualizarBotonAprobar(card, k));
+  });
+  alert('Propuesta aprobada. Mirá la pestaña "5. Órdenes de Pago (Tempo)" para ir cargándolas y tildándolas.');
+}
+
+function quitarAprobacion(){
+  const yaCargadas = state.ordenesPago.filter(o=>o.cargada).length;
+  const msg = yaCargadas>0
+    ? `Ojo: ${yaCargadas} orden(es) de pago ya están marcadas como cargadas en Tempo. Si quitás la aprobación se borra este checklist (no afecta lo que ya cargaste en Tempo). ¿Continuar?`
+    : '¿Quitar la aprobación de esta propuesta y borrar el checklist de Órdenes de Pago?';
+  if(!confirm(msg)) return;
+  state.propuestaAprobada = null;
+  state.ordenesPago = [];
+  guardarEstado();
+  renderOrdenesPago();
+  document.querySelectorAll('.prop-card').forEach(card=>{
+    ['A','B'].forEach(k=>actualizarBotonAprobar(card, k));
+  });
+}
+
+function actualizarCampoOP(id, campo, valor){
+  const o = state.ordenesPago.find(x=>x.id===id);
+  if(!o) return;
+  o[campo] = valor;
+  guardarEstado();
+  actualizarProgresoOP();
+}
+
+function toggleCargadaOP(id, checked){
+  const o = state.ordenesPago.find(x=>x.id===id);
+  if(!o) return;
+  o.cargada = checked;
+  o.fechaCargada = checked ? dateToISO(new Date()) : '';
+  guardarEstado();
+  renderOrdenesPago();
+}
+
+function aplicarValoresPorDefectoOP(){
+  const sucursal = document.getElementById('op-sucursal-default').value.trim();
+  const referencia = document.getElementById('op-referencia-default').value.trim();
+  state.ordenesPago.forEach(o=>{
+    if(sucursal && !o.sucursalDestino) o.sucursalDestino = sucursal;
+    if(referencia && !o.referencia) o.referencia = referencia;
+  });
+  guardarEstado();
+  renderOrdenesPago();
+}
+
+function actualizarProgresoOP(){
+  const total = state.ordenesPago.length;
+  const cargadas = state.ordenesPago.filter(o=>o.cargada).length;
+  const montoTotal = round2(state.ordenesPago.reduce((s,o)=>s+o.pagado,0));
+  const montoCargado = round2(state.ordenesPago.filter(o=>o.cargada).reduce((s,o)=>s+o.pagado,0));
+  const elProgreso = document.getElementById('op-progreso');
+  if(elProgreso) elProgreso.textContent = `${cargadas} / ${total}`;
+  const elMontoTotal = document.getElementById('op-monto-total');
+  if(elMontoTotal) elMontoTotal.textContent = money(montoTotal);
+  const elMontoCargado = document.getElementById('op-monto-cargado');
+  if(elMontoCargado) elMontoCargado.textContent = money(montoCargado);
+  const banner = document.getElementById('op-banner-completo');
+  if(banner) banner.style.display = (total>0 && cargadas===total) ? '' : 'none';
+}
+
+function renderOrdenesPago(){
+  const sinAprobar = document.getElementById('op-sin-aprobar');
+  const aprobado = document.getElementById('op-aprobado');
+  if(!state.propuestaAprobada){
+    sinAprobar.style.display = '';
+    aprobado.style.display = 'none';
+    return;
+  }
+  sinAprobar.style.display = 'none';
+  aprobado.style.display = '';
+  document.getElementById('op-titulo-aprobada').textContent = state.propuestaAprobada.titulo;
+  document.getElementById('op-fecha-aprobada').textContent = `Aprobada el ${formatFecha(state.propuestaAprobada.fecha)} · ${state.ordenesPago.length} orden(es) de pago`;
+
+  const tbody = document.querySelector('#op-table tbody');
+  tbody.innerHTML = '';
+  state.ordenesPago.forEach(o=>{
+    const tr = document.createElement('tr');
+    if(o.cargada) tr.classList.add('row-guardado');
+    tr.innerHTML = `
+      <td><input type="checkbox" style="width:auto" ${o.cargada?'checked':''} onchange="toggleCargadaOP('${o.id}', this.checked)"></td>
+      <td>${escapeHtml(o.proveedorNombre)}</td>
+      <td>${escapeHtml(o.cuit||'—')}</td>
+      <td>${money(o.pagado)}</td>
+      <td><span class="fund-usage">${escapeHtml(formatDocumentosTexto(o.documentos))}</span></td>
+      <td><span class="fund-usage">${escapeHtml(o.usosTexto)}</span></td>
+      <td><input value="${escapeHtml(o.sucursalDestino)}" placeholder="Ej: 00001-Embotelladora" style="min-width:140px" onchange="actualizarCampoOP('${o.id}','sucursalDestino',this.value)"></td>
+      <td><input value="${escapeHtml(o.referencia)}" style="min-width:140px" onchange="actualizarCampoOP('${o.id}','referencia',this.value)"></td>
+      <td><input value="${escapeHtml(o.concepto)}" style="min-width:220px" onchange="actualizarCampoOP('${o.id}','concepto',this.value)"></td>
+      <td>
+        <input value="${escapeHtml(o.numeroOP)}" placeholder="OPA-00001-..." style="min-width:140px" onchange="actualizarCampoOP('${o.id}','numeroOP',this.value)">
+        ${o.errorAutomatizacion ? `<div style="margin-top:4px"><span class="tag tag-bad">Error automatización</span><div class="muted" style="margin-top:2px">${escapeHtml(o.errorAutomatizacion)}</div></div>` : ''}
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+  actualizarProgresoOP();
+}
+
+async function exportarChecklistOP(){
+  if(!state.ordenesPago.length){ alert('No hay órdenes de pago para exportar.'); return; }
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Herramienta de Pagos a Proveedores';
+  wb.created = new Date();
+  const cols = ['Cargada','Proveedor','CUIT','Total a pagar','Documentos a aplicar','Fondos a aplicar','Sucursal destino','Referencia','Concepto','N° O. Pago Tempo','Fecha cargada'];
+  const ws = wb.addWorksheet('Órdenes de Pago', { views:[{ state:'frozen', ySplit:4 }] });
+  agregarEncabezadoHoja(ws, `Órdenes de Pago a cargar en Tempo — ${state.propuestaAprobada.titulo}`, cols.length);
+  ws.mergeCells(2,1,2,cols.length);
+  const sub = ws.getCell(2,1);
+  sub.value = `Aprobada el ${formatFecha(state.propuestaAprobada.fecha)}`;
+  sub.font = { italic:true, size:10, color:{argb:'FF555555'} };
+  sub.alignment = { vertical:'middle', indent:1 };
+  ws.getRow(2).height = 20;
+  ws.addRow([]);
+  agregarFilaColumnas(ws, cols);
+  state.ordenesPago.forEach((o, idx)=>{
+    const row = ws.addRow([
+      o.cargada ? 'Sí' : 'No', o.proveedorNombre, o.cuit||'—', o.pagado, formatDocumentosTexto(o.documentos), o.usosTexto,
+      o.sucursalDestino||'—', o.referencia||'—', o.concepto||'—', o.numeroOP||'—',
+      o.fechaCargada ? formatFecha(o.fechaCargada) : '—'
+    ]);
+    const zebra = idx % 2 === 1;
+    row.eachCell((cell, colNumber)=>{
+      cell.border = { bottom:{ style:'hair', color:{argb:XLS_COLOR.border} } };
+      if(zebra) cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:XLS_COLOR.zebra} };
+      if(colNumber===4){ cell.numFmt = MONEY_FMT; cell.alignment = { horizontal:'right' }; }
+      if(colNumber===5 || colNumber===6 || colNumber===9){ cell.alignment = { wrapText:true, vertical:'middle' }; }
+    });
+  });
+  ws.getColumn(1).width = 10;
+  ws.getColumn(2).width = 34;
+  ws.getColumn(3).width = 16;
+  ws.getColumn(4).width = 16;
+  ws.getColumn(5).width = 34;
+  ws.getColumn(6).width = 40;
+  ws.getColumn(7).width = 20;
+  ws.getColumn(8).width = 20;
+  ws.getColumn(9).width = 34;
+  ws.getColumn(10).width = 18;
+  ws.getColumn(11).width = 14;
+  ws.autoFilter = { from:{row:4, column:1}, to:{row:4, column:cols.length} };
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const fecha = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `Ordenes_de_Pago_Tempo_${fecha}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+}
+
+/* Exporta el mismo checklist en JSON, pensado para que lo lea el script de
+   automatización (pywinauto) en vez de una persona: nada de texto formateado
+   para mostrar en pantalla, solo los datos crudos que necesita para completar
+   cada pantalla de Tempo (una Orden de Pago por proveedor, un importe por
+   documento dentro de cada una). El script debe filtrar por "cargada:false"
+   antes de procesar, para no volver a cargar algo que ya se hizo a mano. */
+function exportarChecklistOP_JSON(){
+  if(!state.ordenesPago.length){ alert('No hay órdenes de pago para exportar.'); return; }
+  const payload = {
+    version: 1,
+    propuestaAprobada: state.propuestaAprobada,
+    generadoEl: dateToISO(new Date()),
+    ordenesPago: state.ordenesPago.map(o=>({
+      id: o.id,
+      proveedorNombre: o.proveedorNombre,
+      cuit: o.cuit,
+      pagado: o.pagado,
+      documentos: o.documentos || [],
+      usos: o.usos || {efectivo:0, saldoBanco:0, banco:null, canje:0, cheque:[]},
+      sucursalDestino: o.sucursalDestino,
+      referencia: o.referencia,
+      concepto: o.concepto,
+      numeroOP: o.numeroOP,
+      cargada: o.cargada
+    }))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const fecha = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `ordenes_pago_tempo_${fecha}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+}
+
+/* Importa el archivo que deja el script de automatización (mismo formato que
+   exportarChecklistOP_JSON, con cargada/numeroOP/fechaCargada actualizados por
+   el script después de correr contra Tempo real) y lo cruza por "id" para
+   traer esos resultados a la herramienta sin tener que retipear nada. */
+function importarResultadosOP(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    try{
+      const payload = JSON.parse(e.target.result);
+      const porId = new Map((payload.ordenesPago||[]).map(o=>[o.id, o]));
+      let actualizadas = 0;
+      state.ordenesPago.forEach(o=>{
+        const res = porId.get(o.id);
+        if(!res) return;
+        if(res.cargada && !o.cargada){ actualizadas++; }
+        o.cargada = !!res.cargada;
+        o.numeroOP = res.numeroOP || o.numeroOP;
+        o.fechaCargada = res.fechaCargada || o.fechaCargada;
+        if(res.error) o.errorAutomatizacion = res.error;
+      });
+      guardarEstado();
+      renderOrdenesPago();
+      alert(`Se actualizaron ${actualizadas} orden(es) de pago con el resultado de la automatización.`);
+    }catch(err){
+      console.error(err);
+      alert('No se pudo leer el archivo de resultados. Verificá que sea el JSON que genera el script.');
+    }
+    evt.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* Paleta y helpers de estilo para el Excel "ejecutivo" (ExcelJS, con colores/formatos). */
+const XLS_COLOR = {
+  primary: 'FF2F5D50', primaryDark: 'FF234439', accent: 'FFC98A2C',
+  headerText: 'FFFFFFFF', zebra: 'FFF3F5F4', border: 'FFE2E4E9',
+  okBg: 'FFE7F3EC', okTxt: 'FF1F6D47',
+  warnBg: 'FFFDF3E2', warnTxt: 'FF8A5A12',
+  badBg: 'FFFAEAEA', badTxt: 'FF9C2F28',
+  totalBg: 'FFEDEFE9'
+};
+const MONEY_FMT = '"$"#,##0.00';
+
+function estiloEstado(cell, estado){
+  let bg = XLS_COLOR.badBg, txt = XLS_COLOR.badTxt;
+  if(estado==='Completo'){ bg = XLS_COLOR.okBg; txt = XLS_COLOR.okTxt; }
+  else if(estado==='Parcial'){ bg = XLS_COLOR.warnBg; txt = XLS_COLOR.warnTxt; }
+  cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:bg} };
+  cell.font = { bold:true, color:{argb:txt}, size:10 };
+  cell.alignment = { horizontal:'center', vertical:'middle' };
+}
+
+function agregarEncabezadoHoja(ws, subtitulo, numCols){
+  ws.mergeCells(1,1,1,numCols);
+  const t = ws.getCell(1,1);
+  t.value = subtitulo;
+  t.font = { bold:true, size:13, color:{argb:XLS_COLOR.headerText} };
+  t.fill = { type:'pattern', pattern:'solid', fgColor:{argb:XLS_COLOR.primaryDark} };
+  t.alignment = { vertical:'middle', horizontal:'left', indent:1 };
+  ws.getRow(1).height = 26;
+}
+
+function agregarFilaColumnas(ws, columnas){
+  const row = ws.addRow(columnas);
+  row.eachCell(cell=>{
+    cell.font = { bold:true, color:{argb:XLS_COLOR.headerText}, size:10.5 };
+    cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:XLS_COLOR.primary} };
+    cell.alignment = { vertical:'middle', horizontal:'center', wrapText:true };
+  });
+  row.height = 26;
+  return row;
+}
+
+/* Texto plano (sin HTML) con el detalle de cheques usados, para celdas de Excel. */
+function detalleChequesTexto(usos){
+  const partes = [];
+  (usos.cheque||[]).forEach(ch=>{
+    const fechaTxt = ch.fecha ? ` (${formatFecha(ch.fecha)})` : '';
+    const tipoTxt = ch.tipo==='electronico' ? ' Electrónico' : ch.tipo==='fisico' ? ' Físico' : '';
+    partes.push(`Cheque${tipoTxt} Nº ${ch.numero}${fechaTxt}: ${money(ch.importe)}`);
+  });
+  return partes.join(' | ');
+}
+
+/* 01/11/2026: se agregó la columna "Banco (entidad)" — texto, no suma —
+   al lado de "Banco" (el monto), para decir de cuál de los tres bancos sale
+   la transferencia. Por eso no entra en MONEY_COLS_PROV. */
+const MONEY_COLS_PROV = [4,5,6,8,9,11,12];
+
+async function exportarExcel(titulo, resultados, poolsRestantes){
+  const porProveedor = agruparPorProveedor(resultados);
+  const totalDoc = round2(resultados.reduce((s,r)=>s+r.doc.monto,0));
+  const totalPagado = round2(resultados.reduce((s,r)=>s+r.pagado,0));
+  const totalPendiente = round2(resultados.reduce((s,r)=>s+r.pendiente,0));
+  const fechaGeneracion = new Date().toLocaleDateString('es-AR');
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Herramienta de Pagos a Proveedores';
+  wb.created = new Date();
+
+  /* ---------- Hoja 1: Por Proveedor (detalle principal) ---------- */
+  const colsProv = ['Proveedor','CUIT','Docs.','Monto Total','Cheque','Banco','Banco (entidad)','Efectivo','Canje','Detalle de Cheques','Pagado','Pendiente','Estado'];
+  const wsProv = wb.addWorksheet('Por Proveedor', { views:[{ state:'frozen', ySplit:4 }] });
+  agregarEncabezadoHoja(wsProv, `Propuesta de Pago — ${titulo}`, colsProv.length);
+  wsProv.mergeCells(2,1,2,colsProv.length);
+  const subProv = wsProv.getCell(2,1);
+  subProv.value = `Generado el ${fechaGeneracion}  ·  Total a pagar: ${money(totalDoc)}  ·  Pagado: ${money(totalPagado)}  ·  Pendiente: ${money(totalPendiente)}`;
+  subProv.font = { italic:true, size:10, color:{argb:'FF555555'} };
+  subProv.alignment = { vertical:'middle', indent:1 };
+  wsProv.getRow(2).height = 20;
+  wsProv.addRow([]);
+  agregarFilaColumnas(wsProv, colsProv);
+
+  porProveedor.forEach((g, idx)=>{
+    const row = wsProv.addRow([
+      g.proveedor ? g.proveedor.nombre : '—',
+      g.proveedor && g.proveedor.cuit ? g.proveedor.cuit : '—',
+      g.cantidadDocs,
+      g.totalDoc,
+      sumaCheques(g.usos.cheque),
+      g.usos.saldoBanco||0,
+      g.usos.saldoBanco ? (g.usos.banco||'Macro') : '—',
+      g.usos.efectivo||0,
+      g.usos.canje||0,
+      detalleChequesTexto(g.usos),
+      g.pagado,
+      g.pendiente,
+      g.estado
+    ]);
+    const zebra = idx % 2 === 1;
+    row.eachCell((cell, colNumber)=>{
+      cell.border = { bottom:{ style:'hair', color:{argb:XLS_COLOR.border} } };
+      if(zebra) cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:XLS_COLOR.zebra} };
+      if(MONEY_COLS_PROV.includes(colNumber)){ cell.numFmt = MONEY_FMT; cell.alignment = { horizontal:'right' }; }
+      if(colNumber===3){ cell.alignment = { horizontal:'center' }; }
+      if(colNumber===10){ cell.alignment = { wrapText:true, vertical:'middle' }; }
+    });
+    estiloEstado(row.getCell(13), g.estado);
+  });
+
+  const totalRowProv = wsProv.addRow([
+    'TOTAL', '', porProveedor.reduce((s,g)=>s+g.cantidadDocs,0),
+    round2(porProveedor.reduce((s,g)=>s+g.totalDoc,0)),
+    round2(porProveedor.reduce((s,g)=>s+sumaCheques(g.usos.cheque),0)),
+    round2(porProveedor.reduce((s,g)=>s+(g.usos.saldoBanco||0),0)),
+    '', // "Banco (entidad)": puede haber proveedores de más de un banco en el total, no se suma
+    round2(porProveedor.reduce((s,g)=>s+(g.usos.efectivo||0),0)),
+    round2(porProveedor.reduce((s,g)=>s+(g.usos.canje||0),0)),
+    '',
+    round2(porProveedor.reduce((s,g)=>s+g.pagado,0)),
+    round2(porProveedor.reduce((s,g)=>s+g.pendiente,0)),
+    ''
+  ]);
+  totalRowProv.eachCell((cell, colNumber)=>{
+    cell.font = { bold:true };
+    cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:XLS_COLOR.totalBg} };
+    cell.border = { top:{ style:'medium', color:{argb:XLS_COLOR.primaryDark} } };
+    if(MONEY_COLS_PROV.includes(colNumber)){ cell.numFmt = MONEY_FMT; cell.alignment = { horizontal:'right' }; }
+  });
+
+  wsProv.getColumn(1).width = 36;
+  wsProv.getColumn(2).width = 16;
+  wsProv.getColumn(3).width = 8;
+  for(const c of [4,5,6,8,9]){ wsProv.getColumn(c).width = 17; }
+  wsProv.getColumn(7).width = 14;
+  wsProv.getColumn(10).width = 46;
+  wsProv.getColumn(11).width = 15;
+  wsProv.getColumn(12).width = 15;
+  wsProv.getColumn(13).width = 13;
+  wsProv.autoFilter = { from:{row:4, column:1}, to:{row:4, column:colsProv.length} };
+
+  /* ---------- Hoja 2: Por Documento (detalle línea a línea) ---------- */
+  const colsDoc = ['Vencimiento','Proveedor','N° Comprobante','Monto','Cheque','Banco','Banco (entidad)','Efectivo','Canje','Detalle de Cheques','Pagado','Pendiente','Estado'];
+  const wsDoc = wb.addWorksheet('Por Documento', { views:[{ state:'frozen', ySplit:4 }] });
+  agregarEncabezadoHoja(wsDoc, `Detalle por documento — ${titulo}`, colsDoc.length);
+  wsDoc.mergeCells(2,1,2,colsDoc.length);
+  const subDoc = wsDoc.getCell(2,1);
+  subDoc.value = `Generado el ${fechaGeneracion}  ·  ${resultados.length} documento(s)`;
+  subDoc.font = { italic:true, size:10, color:{argb:'FF555555'} };
+  subDoc.alignment = { vertical:'middle', indent:1 };
+  wsDoc.getRow(2).height = 20;
+  wsDoc.addRow([]);
+  agregarFilaColumnas(wsDoc, colsDoc);
+
+  resultados.forEach((r, idx)=>{
+    const row = wsDoc.addRow([
+      r.doc.fechaVencimiento,
+      r.proveedor ? r.proveedor.nombre : '—',
+      r.doc.numero,
+      r.doc.monto,
+      sumaCheques(r.usos.cheque),
+      r.usos.saldoBanco||0,
+      r.usos.saldoBanco ? (r.usos.banco||'Macro') : '—',
+      r.usos.efectivo||0,
+      r.usos.canje||0,
+      detalleChequesTexto(r.usos),
+      r.pagado,
+      r.pendiente,
+      r.estado
+    ]);
+    const zebra = idx % 2 === 1;
+    row.eachCell((cell, colNumber)=>{
+      cell.border = { bottom:{ style:'hair', color:{argb:XLS_COLOR.border} } };
+      if(zebra) cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:XLS_COLOR.zebra} };
+      if(MONEY_COLS_PROV.includes(colNumber)){ cell.numFmt = MONEY_FMT; cell.alignment = { horizontal:'right' }; }
+      if(colNumber===10){ cell.alignment = { wrapText:true, vertical:'middle' }; }
+    });
+    estiloEstado(row.getCell(13), r.estado);
+  });
+  wsDoc.getColumn(1).width = 14;
+  wsDoc.getColumn(2).width = 34;
+  wsDoc.getColumn(3).width = 18;
+  for(const c of [4,5,6,8,9]){ wsDoc.getColumn(c).width = 17; }
+  wsDoc.getColumn(7).width = 14;
+  wsDoc.getColumn(10).width = 46;
+  wsDoc.getColumn(11).width = 15;
+  wsDoc.getColumn(12).width = 15;
+  wsDoc.getColumn(13).width = 13;
+  wsDoc.autoFilter = { from:{row:4, column:1}, to:{row:4, column:colsDoc.length} };
+
+  /* ---------- Hoja 3: Resumen ejecutivo ---------- */
+  const wsRes = wb.addWorksheet('Resumen');
+  agregarEncabezadoHoja(wsRes, `Resumen — ${titulo}`, 2);
+  wsRes.getRow(1).height = 26;
+  wsRes.addRow([]);
+  const totalCanje = round2(resultados.reduce((s,r)=>s+(r.usos.canje||0),0));
+  const filasResumen = [
+    ['Generado el', fechaGeneracion],
+    ['Total a pagar (documentos)', totalDoc],
+    ['Total pagado', totalPagado],
+    ['  de los cuales en Canje', totalCanje],
+    ['Total pendiente', totalPendiente],
+    ['Cantidad de proveedores', porProveedor.length],
+    ['Cantidad de documentos', resultados.length],
+    ['', ''],
+    ['Remanente Cheques en Cartera', sumaCheques(poolsRestantes.cheque)],
+    ['Cheques sin usar', poolsRestantes.cheque.length],
+    ...BANCOS.map(b=>[`Remanente Banco ${b}`, poolsRestantes.bancos[b]||0]),
+    ['Remanente Efectivo', poolsRestantes.efectivo],
+  ];
+  filasResumen.forEach(([concepto, valor], idx)=>{
+    const row = wsRes.addRow([concepto, valor]);
+    row.getCell(1).font = { bold:true, color:{argb:'FF33403A'} };
+    if(typeof valor === 'number'){
+      row.getCell(2).numFmt = MONEY_FMT;
+      row.getCell(2).alignment = { horizontal:'right' };
+    }
+    if(idx % 2 === 1){
+      row.eachCell(cell=>{ cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:XLS_COLOR.zebra} }; });
+    }
+  });
+  wsRes.getColumn(1).width = 34;
+  wsRes.getColumn(2).width = 22;
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const fecha = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `${titulo.replace(/[^a-zA-Z0-9]+/g,'_')}_${fecha}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+}
+
+/* ---------- RESET ---------- */
+function nuevaCargaSemanal(){
+  if(!confirm('Esto borra los documentos y la disponibilidad cargados (los proveedores se mantienen). Si hay una propuesta aprobada, su checklist de Órdenes de Pago se archiva en el historial. ¿Continuar?')) return;
+  if(state.propuestaAprobada){
+    state.historialOP.push({
+      titulo: state.propuestaAprobada.titulo,
+      fechaAprobada: state.propuestaAprobada.fecha,
+      fechaCierre: dateToISO(new Date()),
+      ordenes: state.ordenesPago
+    });
+  }
+  state.documentos = [];
+  state.disponibilidad = { efectivo:0, bancos:{ Macro:0, Roela:0, Galicia:0 }, cheques: [] };
+  state.propuestaAprobada = null;
+  state.ordenesPago = [];
+  guardarEstado();
+  renderDocumentos();
+  cargarDisponibilidadUI();
+  document.getElementById('propuestas-container').innerHTML='';
+  renderOrdenesPago();
+}
+
+function borrarTodo(){
+  if(!confirm('Esto borra TODOS los datos: proveedores, documentos, disponibilidad, la propuesta aprobada y el historial de Órdenes de Pago. ¿Continuar?')) return;
+  state = { proveedores:[], documentos:[], disponibilidad:{ efectivo:0, bancos:{ Macro:0, Roela:0, Galicia:0 }, cheques: [] }, propuestaAprobada:null, ordenesPago:[], historialOP:[] };
+  guardarEstado();
+  renderProveedores();
+  renderDocumentos();
+  cargarDisponibilidadUI();
+  document.getElementById('propuestas-container').innerHTML='';
+  renderOrdenesPago();
+}
+
+/* ---------- UTILIDADES ---------- */
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function formatFecha(iso){
+  if(!iso) return '—';
+  const [y,m,d] = iso.split('-');
+  if(!y||!m||!d) return iso;
+  return `${d}/${m}/${y}`;
+}
+
+/* ---------- INIT ---------- */
+cargarEstado();
+renderProveedores();
+renderDocumentos();
+cargarDisponibilidadUI();
+renderOrdenesPago();
+</script>
+</body>
+</html>
