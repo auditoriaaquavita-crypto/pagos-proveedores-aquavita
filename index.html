@@ -93,6 +93,7 @@
 <header>
   <h1>Herramienta de Pagos a Proveedores</h1>
   <p>Cargá proveedores, documentos y disponibilidad — generá dos propuestas de pago en bloque para los jueves de pago.</p>
+  <p id="sync-indicator" style="margin:8px 0 0; font-size:12px; opacity:.9;"></p>
 </header>
 
 <nav class="tabs">
@@ -268,6 +269,7 @@
           <button class="btn-secondary small-btn" id="op-btn-excel" onclick="exportarChecklistOP()">Exportar checklist a Excel</button>
           <button class="btn-secondary small-btn" onclick="exportarChecklistOP_JSON()">Exportar para automatización (JSON)</button>
           <button class="btn-secondary small-btn" onclick="document.getElementById('op-import-input').click()">Importar resultado de la automatización</button>
+          <button class="small-btn" id="btn-enviar-op-make" onclick="enviarOrdenesATempoViaMake()" style="background:var(--primary); color:#fff; border:none;">Enviar a Tempo (automático)</button>
           <input type="file" id="op-import-input" accept=".json" style="display:none" onchange="importarResultadosOP(event)">
           <button class="btn-danger small-btn" onclick="quitarAprobacion()">Quitar aprobación</button>
         </div>
@@ -322,6 +324,88 @@
 
 <script>
 const STORAGE_KEY = 'pagosProveedoresApp_v1';
+
+/* ---------- SINCRONIZACIÓN CON LA NUBE (Make.com) ----------
+   Completá estas tres URLs con los webhooks del escenario de Make una vez
+   armado (ver receta entregada a Claudia). Mientras alguna quede vacía ('')
+   la herramienta sigue funcionando 100% local (como hasta ahora, solo
+   localStorage), sin romper nada — es seguro publicar esta versión aunque
+   Make todavía no esté listo.
+   - MAKE_WEBHOOK_CARGAR: GET, devuelve el último estado guardado (JSON) para
+     que todas las computadoras vean los mismos proveedores/propuestas.
+   - MAKE_WEBHOOK_GUARDAR: POST, recibe el estado completo (JSON) cada vez
+     que algo cambia acá, y lo guarda en el backend compartido.
+   - MAKE_WEBHOOK_ENVIAR_OP: POST, recibe el mismo JSON que ya genera
+     "Exportar para automatización", pero en vez de descargar un archivo lo
+     manda directo a Make, que llama a la API de Tempo y devuelve el
+     resultado (numeroOP/cargada/error por cada orden) para aplicarlo solo,
+     sin pasar por Claude ni por el export/import manual de archivos. */
+const MAKE_WEBHOOK_CARGAR = '';
+const MAKE_WEBHOOK_GUARDAR = '';
+const MAKE_WEBHOOK_ENVIAR_OP = '';
+
+function marcarEstadoSync(estado){
+  const el = document.getElementById('sync-indicator');
+  if(!el) return;
+  const ahora = new Date().toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'});
+  const textos = {
+    'sin-configurar': '',
+    'cargando': '☁ Cargando datos compartidos…',
+    'guardando': '☁ Guardando…',
+    'ok': `☁ Sincronizado (${ahora})`,
+    'error': '⚠ No se pudo sincronizar con la nube — los cambios quedaron guardados solo en esta computadora'
+  };
+  el.textContent = textos[estado] ?? '';
+}
+
+let _syncGuardadoTimer = null;
+function sincronizarGuardadoNube(){
+  if(!MAKE_WEBHOOK_GUARDAR) return;
+  clearTimeout(_syncGuardadoTimer);
+  // Debounce: si hay varios cambios seguidos (por ej. tipeando), agrupa
+  // todo en un solo guardado a los 800ms de quietud, en vez de uno por tecla.
+  _syncGuardadoTimer = setTimeout(()=>{
+    marcarEstadoSync('guardando');
+    fetch(MAKE_WEBHOOK_GUARDAR, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(state)
+    }).then(r=>{
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      marcarEstadoSync('ok');
+    }).catch(e=>{
+      console.warn('No se pudo guardar el estado en la nube (Make):', e);
+      marcarEstadoSync('error');
+    });
+  }, 800);
+}
+
+async function sincronizarCargaNube(){
+  if(!MAKE_WEBHOOK_CARGAR) return;
+  marcarEstadoSync('cargando');
+  try{
+    const r = await fetch(MAKE_WEBHOOK_CARGAR);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const remoto = await r.json();
+    if(remoto && typeof remoto === 'object' && Object.keys(remoto).length){
+      state.proveedores = migrarProveedores(remoto.proveedores || []);
+      state.documentos = remoto.documentos || [];
+      state.disponibilidad = migrarDisponibilidad(remoto.disponibilidad || {});
+      state.propuestaAprobada = remoto.propuestaAprobada || null;
+      state.ordenesPago = remoto.ordenesPago || [];
+      state.historialOP = remoto.historialOP || [];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderProveedores();
+      renderDocumentos();
+      cargarDisponibilidadUI();
+      renderOrdenesPago();
+    }
+    marcarEstadoSync('ok');
+  }catch(e){
+    console.warn('No se pudo cargar el estado desde la nube (Make), se sigue usando lo guardado en esta computadora:', e);
+    marcarEstadoSync('error');
+  }
+}
 
 let state = {
   proveedores: [],
@@ -416,6 +500,7 @@ function cargarEstado(){
 
 function guardarEstado(){
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  sincronizarGuardadoNube();
 }
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
@@ -1960,9 +2045,12 @@ async function exportarChecklistOP(){
    cada pantalla de Tempo (una Orden de Pago por proveedor, un importe por
    documento dentro de cada una). El script debe filtrar por "cargada:false"
    antes de procesar, para no volver a cargar algo que ya se hizo a mano. */
-function exportarChecklistOP_JSON(){
-  if(!state.ordenesPago.length){ alert('No hay órdenes de pago para exportar.'); return; }
-  const payload = {
+/* Arma el mismo payload que necesita el script/escenario de automatización,
+   ya sea para descargarlo como archivo (exportarChecklistOP_JSON) o para
+   mandarlo directo al webhook de Make (enviarOrdenesATempoViaMake) — así las
+   dos vías quedan garantizadas de mandar exactamente lo mismo. */
+function armarPayloadOrdenesPago(){
+  return {
     version: 1,
     propuestaAprobada: state.propuestaAprobada,
     generadoEl: dateToISO(new Date()),
@@ -1980,6 +2068,11 @@ function exportarChecklistOP_JSON(){
       cargada: o.cargada
     }))
   };
+}
+
+function exportarChecklistOP_JSON(){
+  if(!state.ordenesPago.length){ alert('No hay órdenes de pago para exportar.'); return; }
+  const payload = armarPayloadOrdenesPago();
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1996,6 +2089,26 @@ function exportarChecklistOP_JSON(){
    exportarChecklistOP_JSON, con cargada/numeroOP/fechaCargada actualizados por
    el script después de correr contra Tempo real) y lo cruza por "id" para
    traer esos resultados a la herramienta sin tener que retipear nada. */
+/* Cruza por "id" el resultado que vuelve de la automatización (ya sea desde
+   un archivo importado a mano o desde la respuesta del webhook de Make) y lo
+   aplica al checklist de Órdenes de Pago. Devuelve cuántas se actualizaron. */
+function aplicarResultadosOP(payload){
+  const porId = new Map((payload.ordenesPago||[]).map(o=>[o.id, o]));
+  let actualizadas = 0;
+  state.ordenesPago.forEach(o=>{
+    const res = porId.get(o.id);
+    if(!res) return;
+    if(res.cargada && !o.cargada){ actualizadas++; }
+    o.cargada = !!res.cargada;
+    o.numeroOP = res.numeroOP || o.numeroOP;
+    o.fechaCargada = res.fechaCargada || o.fechaCargada;
+    if(res.error) o.errorAutomatizacion = res.error;
+  });
+  guardarEstado();
+  renderOrdenesPago();
+  return actualizadas;
+}
+
 function importarResultadosOP(evt){
   const file = evt.target.files[0];
   if(!file) return;
@@ -2003,19 +2116,7 @@ function importarResultadosOP(evt){
   reader.onload = function(e){
     try{
       const payload = JSON.parse(e.target.result);
-      const porId = new Map((payload.ordenesPago||[]).map(o=>[o.id, o]));
-      let actualizadas = 0;
-      state.ordenesPago.forEach(o=>{
-        const res = porId.get(o.id);
-        if(!res) return;
-        if(res.cargada && !o.cargada){ actualizadas++; }
-        o.cargada = !!res.cargada;
-        o.numeroOP = res.numeroOP || o.numeroOP;
-        o.fechaCargada = res.fechaCargada || o.fechaCargada;
-        if(res.error) o.errorAutomatizacion = res.error;
-      });
-      guardarEstado();
-      renderOrdenesPago();
+      const actualizadas = aplicarResultadosOP(payload);
       alert(`Se actualizaron ${actualizadas} orden(es) de pago con el resultado de la automatización.`);
     }catch(err){
       console.error(err);
@@ -2024,6 +2125,42 @@ function importarResultadosOP(evt){
     evt.target.value = '';
   };
   reader.readAsText(file);
+}
+
+/* Manda el checklist de Órdenes de Pago directo al webhook de Make (en vez
+   de exportar un archivo para que Claude corra el script a mano) — Make
+   llama a la API de Tempo (CreatePayment por cada orden) y devuelve el
+   resultado, que se aplica solo con aplicarResultadosOP(). Requiere que
+   MAKE_WEBHOOK_ENVIAR_OP ya esté configurado (ver receta del escenario). */
+async function enviarOrdenesATempoViaMake(){
+  if(!MAKE_WEBHOOK_ENVIAR_OP){
+    alert('Todavía no está configurado el webhook de Make para crear Órdenes de Pago automáticamente. Mientras tanto, usá "Exportar para automatización (JSON)" como hasta ahora.');
+    return;
+  }
+  if(!state.ordenesPago.length){ alert('No hay órdenes de pago para enviar.'); return; }
+  const pendientes = state.ordenesPago.filter(o=>!o.cargada);
+  if(!pendientes.length){ alert('Todas las órdenes de esta propuesta ya están marcadas como cargadas en Tempo.'); return; }
+  if(!confirm(`¿Enviar ${pendientes.length} orden(es) de pago a Tempo a través de Make? Esto va a crear Órdenes de Pago reales en Tempo (el escenario de Make debería haberse probado antes en modo simulación).`)) return;
+
+  const boton = document.getElementById('btn-enviar-op-make');
+  const textoOriginal = boton ? boton.textContent : '';
+  if(boton){ boton.disabled = true; boton.textContent = 'Enviando a Tempo…'; }
+  try{
+    const r = await fetch(MAKE_WEBHOOK_ENVIAR_OP, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(armarPayloadOrdenesPago())
+    });
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const payload = await r.json();
+    const actualizadas = aplicarResultadosOP(payload);
+    alert(`Make procesó el envío: ${actualizadas} orden(es) de pago quedaron creadas/actualizadas en Tempo. Revisá la columna "Nº OP" y si alguna quedó con error.`);
+  }catch(err){
+    console.error(err);
+    alert('No se pudo completar el envío a Tempo vía Make. No se creó ninguna Orden de Pago desde acá — revisá la conexión o el escenario de Make e intentá de nuevo (podés seguir usando "Exportar para automatización (JSON)" mientras tanto).');
+  }finally{
+    if(boton){ boton.disabled = false; boton.textContent = textoOriginal; }
+  }
 }
 
 /* Paleta y helpers de estilo para el Excel "ejecutivo" (ExcelJS, con colores/formatos). */
@@ -2311,6 +2448,7 @@ renderProveedores();
 renderDocumentos();
 cargarDisponibilidadUI();
 renderOrdenesPago();
+sincronizarCargaNube();
 </script>
 </body>
 </html>
